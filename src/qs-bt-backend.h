@@ -72,7 +72,8 @@ typedef enum
 } BtRenameStatus;
 
 /* Pure validators: MAC must be AA:BB:CC:DD:EE:FF (hex, 5 colons);
- * alias must strip to 1..128 chars without newline. */
+ * alias must strip to 1..128 bytes of valid UTF-8 without ASCII
+ * controls (every byte <= 0x1F and 0x7F is rejected, no exception). */
 gboolean bt_mac_is_valid (const gchar *mac);
 gboolean bt_alias_is_valid (const gchar *alias);
 

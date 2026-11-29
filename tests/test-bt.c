@@ -1098,6 +1098,87 @@ test_rename_fallback_named (void)
 }
 
 static void
+test_alias_utf8_controls (void)
+{
+  gchar *cmd;
+
+  /* UTF-8 invalido: rejeitado em qualquer posicao. */
+  g_assert_false (bt_alias_is_valid ("Fone" "\xFF" "\xFE"));
+  g_assert_false (bt_alias_is_valid ("\x80" "abc"));
+  g_assert_false (bt_alias_is_valid ("abc" "\xC3"));
+  g_assert_false (bt_alias_is_valid ("Fone" "\xC3" "\x28" " Novo"));
+  g_assert_null (bt_build_rename_command ("11:22:33:44:55:66",
+                                         "Fone" "\xFF"));
+
+  /* Controles ASCII: todos rejeitados, sem excecao para tab. */
+  g_assert_false (bt_alias_is_valid ("Fone\x01Novo"));
+  g_assert_false (bt_alias_is_valid ("Fone\x07Novo"));
+  g_assert_false (bt_alias_is_valid ("com\ttab"));
+  g_assert_false (bt_alias_is_valid ("com\nquebra"));
+  g_assert_false (bt_alias_is_valid ("retorno\rcarro"));
+  g_assert_false (bt_alias_is_valid ("del\x7Fnovo"));
+  g_assert_false (bt_alias_is_valid ("\x1BNovo"));
+  g_assert_null (bt_build_rename_command ("11:22:33:44:55:66",
+                                         "Fone\x01Novo"));
+  g_assert_null (bt_build_rename_command ("11:22:33:44:55:66",
+                                         "tab\there"));
+
+  /* Nomes legitimos: espacos, acentos e CJK passam. */
+  g_assert_true (bt_alias_is_valid ("GM2 Pro"));
+  g_assert_true (bt_alias_is_valid ("Fone Novo"));
+  g_assert_true (bt_alias_is_valid ("Caf\xC3\xA9 M\xC3\xBCnchner"));
+  g_assert_true (bt_alias_is_valid ("Jo\xC3\xA3o Fone \xE2\x80\x93 Pro"));
+  g_assert_true (bt_alias_is_valid ("\xE6\x88\x91\xE7\x9A\x84\xE8\x80\xB3\xE6\x9C\xBA"));
+  g_assert_true (bt_alias_is_valid ("\xED\x97\xA4\xEB\x93\x9C\xEC\x8A\xA4\xED\x94\xBC"));
+  cmd = bt_build_rename_command ("11:22:33:44:55:66", "GM2 Pro");
+  g_assert_nonnull (cmd);
+  g_assert_true (strstr (cmd, "GM2 Pro") != NULL);
+  g_free (cmd);
+  cmd = bt_build_rename_command ("11:22:33:44:55:66",
+                                 "Caf\xC3\xA9 M\xC3\xBCnchner");
+  g_assert_nonnull (cmd);
+  g_free (cmd);
+
+  /* Alias invalido nunca dispara spawn: nem D-Bus nem fallback. */
+  push_fakebin ();
+  {
+    const gchar *log = "/tmp/qs-test-bt-rename-utf8.log";
+    gchar *text = NULL;
+
+    bt_rename_set_dbus_fn (stub_rename_dbus_ok);
+    g_setenv ("QS_FAKE_LOG", log, TRUE);
+    g_remove (log);
+    g_assert_cmpint (bt_rename_device ("11:22:33:44:55:66",
+                                      "ruim\x01nome"),
+                     ==, BT_RENAME_FAILED);
+    if (g_file_get_contents (log, &text, NULL, NULL))
+      {
+        g_assert_true (strstr (text, "set-alias") == NULL);
+        g_assert_true (strstr (text, "select") == NULL);
+        g_free (text);
+        text = NULL;
+      }
+    g_remove (log);
+    g_assert_cmpint (bt_rename_device ("11:22:33:44:55:66",
+                                      "ruim" "\xFF" "nome"),
+                     ==, BT_RENAME_FAILED);
+    if (g_file_get_contents (log, &text, NULL, NULL))
+      {
+        g_assert_true (strstr (text, "set-alias") == NULL);
+        g_assert_true (strstr (text, "select") == NULL);
+        g_free (text);
+      }
+    g_unsetenv ("QS_FAKE_LOG");
+    g_remove (log);
+    bt_rename_set_dbus_fn (stub_rename_dbus_fail);
+    g_assert_cmpint (bt_rename_device ("11:22:33:44:55:66", "GM2 Pro"),
+                     ==, BT_RENAME_OK);
+    bt_rename_set_dbus_fn (NULL);
+  }
+  pop_path ();
+}
+
+static void
 test_agent_path_matches (void)
 {
   gchar *target;
@@ -1154,6 +1235,7 @@ main (gint argc, gchar **argv)
   g_test_add_func ("/bt/page_properties_emit", test_page_properties_emit);
   g_test_add_func ("/bt/trust_helpers", test_trust_helpers);
   g_test_add_func ("/bt/rename_helpers", test_rename_helpers);
+  g_test_add_func ("/bt/alias_utf8_controls", test_alias_utf8_controls);
   g_test_add_func ("/bt/rename_fallback", test_rename_fallback_named);
   g_test_add_func ("/bt/remove_helpers", test_remove_helpers);
   g_test_add_func ("/bt/menu_action_for_tag", test_menu_action_for_tag);

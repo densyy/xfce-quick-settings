@@ -529,10 +529,11 @@ bt_mac_is_valid (const gchar *mac)
 gboolean
 bt_alias_is_valid (const gchar *alias)
 {
-  gchar  *copy;
-  gchar  *stripped;
-  gsize   len;
-  gboolean ok = FALSE;
+  gchar    *copy;
+  gchar    *stripped;
+  gsize     len;
+  guchar   *p;
+  gboolean  ok = FALSE;
 
   if (alias == NULL)
     return FALSE;
@@ -544,10 +545,18 @@ bt_alias_is_valid (const gchar *alias)
       g_free (copy);
       return FALSE;
     }
-  if (strchr (stripped, '\n') != NULL || strchr (stripped, '\r') != NULL)
+  if (!g_utf8_validate (stripped, (gssize) len, NULL))
     {
       g_free (copy);
       return FALSE;
+    }
+  for (p = (guchar *) stripped; *p != '\0'; p++)
+    {
+      if (*p <= 0x1F || *p == 0x7F)
+        {
+          g_free (copy);
+          return FALSE;
+        }
     }
   ok = TRUE;
   g_free (copy);
