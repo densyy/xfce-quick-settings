@@ -1446,11 +1446,21 @@ bt_trust_row (QuickSettings *qs,
   if (qs == NULL || row == NULL || g_atomic_int_get (&qs->dead))
     return;
   if (!gtk_widget_get_sensitive (GTK_WIDGET (row)))
-    return;
+    {
+      if (qs->bt_status != NULL && GTK_IS_LABEL (qs->bt_status))
+        gtk_label_set_text (GTK_LABEL (qs->bt_status),
+                            "Ocupado, aguarde…");
+      return;
+    }
   mac = g_object_get_data (G_OBJECT (row), "qs-mac");
   name = g_object_get_data (G_OBJECT (row), "qs-name");
   if (mac == NULL || !bt_mac_is_valid (mac))
-    return;
+    {
+      if (qs->bt_status != NULL && GTK_IS_LABEL (qs->bt_status))
+        gtk_label_set_text (GTK_LABEL (qs->bt_status),
+                            "Dispositivo inválido.");
+      return;
+    }
   if (bt_filling || bt_is_busy_mac (mac))
     {
       if (qs->bt_status != NULL && GTK_IS_LABEL (qs->bt_status))
@@ -1474,7 +1484,12 @@ bt_trust_row (QuickSettings *qs,
   if (!bt_spawn_named ("qs-bt-trust", bt_trust_thread, op))
     {
       gchar *copy = g_strdup (mac);
+      gchar *msg;
 
+      msg = g_strdup_printf ("Failed to trust %s.", op->name);
+      if (qs->bt_status != NULL && GTK_IS_LABEL (qs->bt_status))
+        gtk_label_set_text (GTK_LABEL (qs->bt_status), msg);
+      g_free (msg);
       qs_unref (qs);
       bt_clear_busy_mac (copy);
       g_free (copy);
@@ -1774,6 +1789,14 @@ bt_on_menu_trust (GtkMenuItem *item,
   (void) user_data;
   qs = g_object_get_data (G_OBJECT (item), "qs-bt-qs");
   row = g_object_get_data (G_OBJECT (item), "qs-bt-row");
+  if (qs == NULL || row == NULL)
+    {
+      if (qs != NULL && qs->bt_status != NULL
+          && GTK_IS_LABEL (qs->bt_status))
+        gtk_label_set_text (GTK_LABEL (qs->bt_status),
+                            "Dispositivo inválido.");
+      return;
+    }
   bt_trust_row (qs, row);
 }
 

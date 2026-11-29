@@ -651,6 +651,7 @@ test_trust_helpers (void)
   gchar *cmd;
 
   g_assert_true (bt_mac_is_valid ("11:22:33:44:55:66"));
+  g_assert_true (bt_mac_is_valid ("aa:bb:cc:dd:ee:ff"));
   g_assert_false (bt_mac_is_valid (NULL));
   g_assert_false (bt_mac_is_valid ("curto"));
   g_assert_false (bt_mac_is_valid ("11:22:33:44:55:6G"));
@@ -671,10 +672,41 @@ test_trust_helpers (void)
   g_assert_cmpint (bt_classify_trust_output (
     "No agent available", ""), ==, BT_TRUST_NO_AGENT);
   g_assert_cmpint (bt_classify_trust_output (
+    "Changing 11:22:33:44:55:66 trust succeeded", ""), ==, BT_TRUST_OK);
+  g_assert_cmpint (bt_classify_trust_output (
     "Failed to trust", ""), ==, BT_TRUST_FAILED);
+  g_assert_cmpint (bt_classify_trust_output (NULL, NULL), ==,
+                   BT_TRUST_FAILED);
+  g_assert_cmpint (bt_classify_trust_output ("", ""), ==, BT_TRUST_FAILED);
 
   push_fakebin ();
-  g_assert_cmpint (bt_trust_device ("11:22:33:44:55:66"), ==, BT_TRUST_OK);
+  {
+    const gchar *log = "/tmp/qs-test-bt-trust-cmd.log";
+    gchar *text = NULL;
+
+    g_setenv ("QS_FAKE_LOG", log, TRUE);
+    g_remove (log);
+    g_assert_cmpint (bt_trust_device ("11:22:33:44:55:66"), ==, BT_TRUST_OK);
+    g_assert_true (g_file_get_contents (log, &text, NULL, NULL));
+    g_assert_true (strstr (text, "--timeout 5 trust 11:22:33:44:55:66")
+                   != NULL);
+    g_free (text);
+    text = NULL;
+    g_unsetenv ("QS_FAKE_LOG");
+    g_remove (log);
+
+    g_setenv ("QS_FAKE_LOG", log, TRUE);
+    g_remove (log);
+    g_assert_cmpint (bt_trust_device ("11-22-33-44-55-66"), ==,
+                     BT_TRUST_FAILED);
+    if (g_file_get_contents (log, &text, NULL, NULL))
+      {
+        g_assert_true (strstr (text, "trust") == NULL);
+        g_free (text);
+      }
+    g_unsetenv ("QS_FAKE_LOG");
+    g_remove (log);
+  }
   g_setenv ("QS_FAKE_BT_TRUST_FAIL", "1", TRUE);
   g_assert_cmpint (bt_trust_device ("11:22:33:44:55:66"), ==,
                    BT_TRUST_FAILED);
