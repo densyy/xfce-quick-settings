@@ -545,34 +545,53 @@ test_alias_verb (void)
   const gchar *log = "/tmp/qs-test-bt-alias.log";
   gchar       *output;
   gchar       *text = NULL;
+  gchar       *cmd;
 
   push_fakebin ();
   g_setenv ("QS_FAKE_LOG", log, TRUE);
   g_remove (log);
-  output = run_command (
-    "bluetoothctl --timeout 5 set-alias 11:22:33:44:55:66 NewName");
+  cmd = bt_build_rename_command ("11:22:33:44:55:66", "NewName");
+  g_assert_nonnull (cmd);
+  output = run_command (cmd);
   g_assert_nonnull (output);
   g_assert_false (bt_output_is_error (output, ""));
   g_assert_true (strstr (output, "alias succeeded") != NULL);
   g_free (output);
+  g_free (cmd);
   g_assert_true (g_file_get_contents (log, &text, NULL, NULL));
-  g_assert_true (strstr (text, "set-alias 11:22:33:44:55:66") != NULL);
+  g_assert_true (strstr (text, "select 11:22:33:44:55:66") != NULL);
+  g_assert_true (strstr (text, "set-alias NewName") != NULL);
   g_free (text);
   text = NULL;
 
+  output = run_command ("bluetoothctl --timeout 2 select 11:22:33:44:55:66");
+  g_assert_nonnull (output);
+  g_assert_true (strstr (output, "selected") != NULL);
+  g_free (output);
+
+  output = run_command ("bluetoothctl --timeout 2 set-alias NewName");
+  g_assert_nonnull (output);
+  g_assert_false (bt_output_is_error (output, ""));
+  g_assert_true (strstr (output, "alias succeeded") != NULL);
+  g_free (output);
+
   g_setenv ("QS_FAKE_BT_ALIAS_FAIL", "1", TRUE);
-  output = run_command (
-    "bluetoothctl --timeout 5 set-alias 11:22:33:44:55:66 NewName");
+  cmd = bt_build_rename_command ("11:22:33:44:55:66", "NewName");
+  g_assert_nonnull (cmd);
+  output = run_command (cmd);
   g_assert_nonnull (output);
   g_assert_true (bt_output_is_error (output, ""));
   g_free (output);
+  g_free (cmd);
   g_unsetenv ("QS_FAKE_BT_ALIAS_FAIL");
 
   g_setenv ("QS_FAKE_BT_ALIAS_FAIL", "2", TRUE);
-  output = run_command (
-    "bluetoothctl --timeout 5 set-alias 11:22:33:44:55:66 NewName");
+  cmd = bt_build_rename_command ("11:22:33:44:55:66", "NewName");
+  g_assert_nonnull (cmd);
+  output = run_command (cmd);
   g_assert_true (output == NULL || strstr (output, "succeeded") == NULL);
   g_free (output);
+  g_free (cmd);
   g_unsetenv ("QS_FAKE_BT_ALIAS_FAIL");
 
   g_unsetenv ("QS_FAKE_LOG");
@@ -776,6 +795,13 @@ test_trust_helpers (void)
   pop_path ();
 }
 
+static gboolean stub_rename_dbus_ok (const gchar *mac,
+                                      const gchar *alias,
+                                      GError     **error);
+static gboolean stub_rename_dbus_fail (const gchar *mac,
+                                       const gchar *alias,
+                                       GError     **error);
+
 static void
 test_rename_helpers (void)
 {
@@ -787,11 +813,23 @@ test_rename_helpers (void)
   g_assert_false (bt_alias_is_valid ("com\nquebra"));
   cmd = bt_build_rename_command ("11:22:33:44:55:66", "Fone Novo");
   g_assert_nonnull (cmd);
+  g_assert_true (strstr (cmd, "select") != NULL);
   g_assert_true (strstr (cmd, "set-alias") != NULL);
-  g_assert_true (strstr (cmd, "--timeout 5") != NULL);
+  g_assert_true (strstr (cmd, "timeout 3") != NULL);
+  g_assert_true (strstr (cmd, "--timeout 2") != NULL);
+  g_assert_true (strstr (cmd, "bluetoothctl") != NULL);
+  g_assert_true (strstr (cmd, "11:22:33:44:55:66") != NULL);
+  g_assert_true (strstr (cmd, "Fone Novo") != NULL);
+  g_assert_true (strstr (cmd, "--timeout 5") == NULL);
+  g_free (cmd);
+  cmd = bt_build_rename_command ("11:22:33:44:55:66", "O'Brien");
+  g_assert_nonnull (cmd);
+  g_assert_true (strstr (cmd, "Brien") != NULL);
+  g_assert_true (strstr (cmd, "set-alias") != NULL);
   g_free (cmd);
   g_assert_null (bt_build_rename_command (NULL, "x"));
   g_assert_null (bt_build_rename_command ("11:22:33:44:55:66", NULL));
+  g_assert_null (bt_build_rename_command ("11-22-33-44-55-66", "Fone"));
   g_assert_cmpint (bt_classify_rename_output (
     "Changing alias succeeded", ""), ==, BT_RENAME_OK);
   g_assert_cmpint (bt_classify_rename_output (
@@ -808,13 +846,30 @@ test_rename_helpers (void)
     const gchar *log = "/tmp/qs-test-bt-rename-cmd.log";
     gchar *text = NULL;
 
+    bt_rename_set_dbus_fn (stub_rename_dbus_ok);
+    g_setenv ("QS_FAKE_LOG", log, TRUE);
+    g_remove (log);
+    g_assert_cmpint (bt_rename_device ("11:22:33:44:55:66", "FoneNovo"),
+                     ==, BT_RENAME_OK);
+    if (g_file_get_contents (log, &text, NULL, NULL))
+      {
+        g_assert_true (strstr (text, "set-alias") == NULL);
+        g_assert_true (strstr (text, "select") == NULL);
+        g_free (text);
+        text = NULL;
+      }
+    g_unsetenv ("QS_FAKE_LOG");
+    g_remove (log);
+    bt_rename_set_dbus_fn (NULL);
+
+    bt_rename_set_dbus_fn (stub_rename_dbus_fail);
     g_setenv ("QS_FAKE_LOG", log, TRUE);
     g_remove (log);
     g_assert_cmpint (bt_rename_device ("11:22:33:44:55:66", "FoneNovo"),
                      ==, BT_RENAME_OK);
     g_assert_true (g_file_get_contents (log, &text, NULL, NULL));
-    g_assert_true (strstr (text, "--timeout 5 set-alias 11:22:33:44:55:66")
-                   != NULL);
+    g_assert_true (strstr (text, "select 11:22:33:44:55:66") != NULL);
+    g_assert_true (strstr (text, "set-alias FoneNovo") != NULL);
     g_free (text);
     text = NULL;
     g_unsetenv ("QS_FAKE_LOG");
@@ -822,15 +877,32 @@ test_rename_helpers (void)
 
     g_setenv ("QS_FAKE_LOG", log, TRUE);
     g_remove (log);
+    g_assert_cmpint (bt_rename_device ("11:22:33:44:55:66", "O'Brien Test"),
+                     ==, BT_RENAME_OK);
+    g_assert_true (g_file_get_contents (log, &text, NULL, NULL));
+    g_assert_true (strstr (text, "select 11:22:33:44:55:66") != NULL);
+    g_assert_true (strstr (text, "O'Brien Test") != NULL);
+    g_free (text);
+    text = NULL;
+    g_unsetenv ("QS_FAKE_LOG");
+    g_remove (log);
+    bt_rename_set_dbus_fn (NULL);
+
+    bt_rename_set_dbus_fn (stub_rename_dbus_ok);
+    g_setenv ("QS_FAKE_LOG", log, TRUE);
+    g_remove (log);
     g_assert_cmpint (bt_rename_device ("11-22-33-44-55-66", "FoneNovo"),
                      ==, BT_RENAME_FAILED);
     if (g_file_get_contents (log, &text, NULL, NULL))
       {
         g_assert_true (strstr (text, "set-alias") == NULL);
+        g_assert_true (strstr (text, "select") == NULL);
         g_free (text);
+        text = NULL;
       }
     g_unsetenv ("QS_FAKE_LOG");
     g_remove (log);
+    bt_rename_set_dbus_fn (NULL);
   }
   g_assert_cmpint (bt_rename_device (NULL, "x"), ==, BT_RENAME_FAILED);
   g_assert_cmpint (bt_rename_device ("11:22:33:44:55:66", NULL),
@@ -924,19 +996,64 @@ stub_rename_dbus_ok (const gchar *mac,
   return TRUE;
 }
 
+static gboolean
+stub_rename_dbus_fail (const gchar *mac,
+                       const gchar *alias,
+                       GError     **error)
+{
+  (void) mac;
+  (void) alias;
+  (void) error;
+  return FALSE;
+}
+
 static void
 test_rename_fallback_named (void)
 {
   BtRenameStatus st;
   GError        *error = NULL;
+  gchar         *text = NULL;
+  const gchar   *log = "/tmp/qs-test-bt-rename-fallback.log";
 
   push_fakebin ();
-  g_setenv ("QS_FAKE_BT_ALIAS_FAIL", "1", TRUE);
   bt_rename_set_dbus_fn (stub_rename_dbus_ok);
+  g_setenv ("QS_FAKE_LOG", log, TRUE);
+  g_remove (log);
+  st = bt_rename_device ("11:22:33:44:55:66", "FonePrimario");
+  g_assert_cmpint (st, ==, BT_RENAME_OK);
+  if (g_file_get_contents (log, &text, NULL, NULL))
+    {
+      g_assert_true (strstr (text, "set-alias") == NULL);
+      g_assert_true (strstr (text, "select") == NULL);
+      g_free (text);
+      text = NULL;
+    }
+  g_unsetenv ("QS_FAKE_LOG");
+  g_remove (log);
+  bt_rename_set_dbus_fn (NULL);
+
+  bt_rename_set_dbus_fn (stub_rename_dbus_fail);
+  g_setenv ("QS_FAKE_LOG", log, TRUE);
+  g_remove (log);
   st = bt_rename_device ("11:22:33:44:55:66", "FoneFallback");
   g_assert_cmpint (st, ==, BT_RENAME_OK);
-  bt_rename_set_dbus_fn (NULL);
+  g_assert_true (g_file_get_contents (log, &text, NULL, NULL));
+  g_assert_true (strstr (text, "select 11:22:33:44:55:66") != NULL);
+  g_assert_true (strstr (text, "set-alias FoneFallback") != NULL);
+  g_free (text);
+  text = NULL;
+  g_unsetenv ("QS_FAKE_LOG");
+  g_remove (log);
+
+  g_setenv ("QS_FAKE_BT_ALIAS_FAIL", "1", TRUE);
+  g_setenv ("QS_FAKE_LOG", log, TRUE);
+  g_remove (log);
+  st = bt_rename_device ("11:22:33:44:55:66", "FoneFalha");
+  g_assert_cmpint (st, ==, BT_RENAME_FAILED);
   g_unsetenv ("QS_FAKE_BT_ALIAS_FAIL");
+  g_unsetenv ("QS_FAKE_LOG");
+  g_remove (log);
+  bt_rename_set_dbus_fn (NULL);
   g_assert_false (bt_rename_via_dbus (NULL, "x", &error));
   g_assert_nonnull (error);
   g_clear_error (&error);

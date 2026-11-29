@@ -572,18 +572,36 @@ gchar *
 bt_build_rename_command (const gchar *mac,
                          const gchar *alias)
 {
-  gchar *mac_q = NULL;
+  gchar *select_line = NULL;
+  gchar *alias_line = NULL;
+  gchar *quit_line = NULL;
+  gchar *select_q = NULL;
   gchar *alias_q = NULL;
+  gchar *quit_q = NULL;
+  gchar *inner = NULL;
+  gchar *inner_q = NULL;
   gchar *cmd = NULL;
 
   if (!bt_mac_is_valid (mac) || !bt_alias_is_valid (alias))
     return NULL;
-  mac_q = g_shell_quote (mac);
-  alias_q = g_shell_quote (alias);
-  cmd = g_strdup_printf ("bluetoothctl --timeout 5 set-alias %s %s",
-                         mac_q, alias_q);
-  g_free (mac_q);
+  select_line = g_strdup_printf ("select %s", mac);
+  alias_line = g_strdup_printf ("set-alias %s", alias);
+  quit_line = g_strdup ("quit");
+  select_q = g_shell_quote (select_line);
+  alias_q = g_shell_quote (alias_line);
+  quit_q = g_shell_quote (quit_line);
+  inner = g_strdup_printf ("printf '%%s\\n' %s %s %s | timeout 3 bluetoothctl --timeout 2",
+                           select_q, alias_q, quit_q);
+  inner_q = g_shell_quote (inner);
+  cmd = g_strdup_printf ("sh -c %s", inner_q);
+  g_free (select_line);
+  g_free (alias_line);
+  g_free (quit_line);
+  g_free (select_q);
   g_free (alias_q);
+  g_free (quit_q);
+  g_free (inner);
+  g_free (inner_q);
   return cmd;
 }
 
@@ -753,8 +771,12 @@ bt_rename_device (const gchar *mac,
   gchar          *errout = NULL;
   gint            status = 0;
   gboolean        spawned = FALSE;
-  BtRenameStatus  primary = BT_RENAME_FAILED;
+  BtRenameStatus  fallback = BT_RENAME_FAILED;
 
+  if (!bt_mac_is_valid (mac) || !bt_alias_is_valid (alias))
+    return BT_RENAME_FAILED;
+  if (bt_rename_dbus_fn != NULL && bt_rename_dbus_fn (mac, alias, NULL))
+    return BT_RENAME_OK;
   cmd = bt_build_rename_command (mac, alias);
   if (cmd == NULL)
     return BT_RENAME_FAILED;
@@ -767,14 +789,10 @@ bt_rename_device (const gchar *mac,
       g_free (errout);
       return BT_RENAME_FAILED;
     }
-  primary = bt_classify_rename_output (output, errout);
+  fallback = bt_classify_rename_output (output, errout);
   g_free (output);
   g_free (errout);
-  if (primary == BT_RENAME_OK)
-    return BT_RENAME_OK;
-  if (bt_rename_dbus_fn != NULL && bt_rename_dbus_fn (mac, alias, NULL))
-    return BT_RENAME_OK;
-  return primary;
+  return fallback;
 }
 
 /* --- Remove standalone (D-018): build, classify and sync without

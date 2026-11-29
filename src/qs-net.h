@@ -53,9 +53,10 @@ void bt_trust_row (QuickSettings *qs,
 /* Rename da row: dialogo coleta o alias e delega a bt_rename_apply. */
 void bt_rename_row (QuickSettings *qs,
                     GtkListBoxRow *row);
-/* Nucleo do rename sem dialogo (testavel): primario
- * `bluetoothctl --timeout 5 set-alias` com fallback D-Bus
- * org.freedesktop.DBus.Properties.Set org.bluez.Device1 Alias. */
+/* Nucleo do rename sem dialogo (testavel): primario D-Bus
+ * org.freedesktop.DBus.Properties.Set org.bluez.Device1 Alias
+ * com fallback `select MAC` mais `set-alias ALIAS` em
+ * bluetoothctl com timeout 3 de kill garantido. */
 void bt_rename_apply (QuickSettings *qs,
                       const gchar   *mac,
                       const gchar   *alias);

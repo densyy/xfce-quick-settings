@@ -1499,9 +1499,9 @@ bt_trust_row (QuickSettings *qs,
     }
 }
 
-/* Rename por row (TASK-007, RF-007): dialogo coleta o alias e
- * bt_rename_apply executa o primario `bluetoothctl --timeout 5
- * set-alias` com fallback D-Bus Set Alias (via bt_rename_device) em
+/* Rename por row (TASK-007, RF-007, D-022): dialogo coleta o alias e
+ * bt_rename_apply executa o primario D-Bus Set Alias com fallback
+ * bluetoothctl select mais set-alias (via bt_rename_device) em
  * thread, repintando a row com o novo nome ao concluir. */
 
 typedef struct

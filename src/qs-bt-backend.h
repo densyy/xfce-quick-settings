@@ -76,9 +76,16 @@ typedef enum
 gboolean bt_mac_is_valid (const gchar *mac);
 gboolean bt_alias_is_valid (const gchar *alias);
 
-/* Pure command builders (caller frees, NULL on invalid input).
- * Both use g_shell_quote, so spaces in alias stay one argv. */
+/* Pure command builder (caller frees, NULL on invalid input).
+ * Uses g_shell_quote, so spaces stay safe. */
 gchar *bt_build_trust_command (const gchar *mac);
+
+/* Pure command builder (caller frees, NULL on invalid input).
+ * Builds the fallback pipeline with real BlueZ syntax: select MAC
+ * then set-alias ALIAS in one bluetoothctl session fed via stdin,
+ * wrapped in timeout 3 with bluetoothctl --timeout 2 so a stuck
+ * binary can never block the worker. Both lines are g_shell_quote
+ * protected, so spaces and quotes in the user alias stay literal. */
 gchar *bt_build_rename_command (const gchar *mac,
                                 const gchar *alias);
 
@@ -93,19 +100,20 @@ BtRenameStatus bt_classify_rename_output (const gchar *output,
  * success text, classified failure otherwise. */
 BtTrustStatus bt_trust_device (const gchar *mac);
 
-/* Named D-Bus fallback for rename on old BlueZ without set-alias.
- * Calls org.freedesktop.DBus.Properties.Set with
- * (org.bluez.Device1, Alias, alias) on
- * /org/bluez/hci0/dev_XX_XX_XX_XX_XX_XX via the system bus. Returns
- * TRUE on success, FALSE with error set otherwise. Named (not an
- * inline closure) so tests can invoke it directly. */
+/* Primary D-Bus rename for BlueZ: direct Properties.Set
+ * with (org.bluez.Device1, Alias, alias) on
+ * /org/bluez/hci0/dev_XX_XX_XX_XX_XX_XX via the system bus.
+ * No spawn, returns fast. Alias travels as a D-Bus string
+ * variant, so no shell quoting is involved on this path.
+ * Named (not an inline closure) so tests can invoke it
+ * directly and the seam can replace it. */
 gboolean bt_rename_via_dbus (const gchar *mac,
                               const gchar *alias,
                               GError     **error);
 
 /* Injectable D-Bus seam for rename, mirroring bt_signal_subscribe_fn.
- * bt_rename_device calls this when the set-alias verb fails; tests
- * replace it to prove the fallback without a system bus. Passing
+ * bt_rename_device calls this FIRST as the primary path; tests
+ * replace it to prove the primary without a system bus. Passing
  * NULL restores bt_rename_via_dbus. */
 typedef gboolean (*BtRenameDbusFn) (const gchar *mac,
                                     const gchar *alias,
@@ -113,10 +121,11 @@ typedef gboolean (*BtRenameDbusFn) (const gchar *mac,
 extern BtRenameDbusFn bt_rename_dbus_fn;
 void bt_rename_set_dbus_fn (BtRenameDbusFn fn);
 
-/* Synchronous rename: primary
- * bluetoothctl --timeout 5 set-alias MAC NOME, fallback to
- * bt_rename_dbus_fn on primary failure. Returns BT_RENAME_OK when
- * either path succeeds, primary classification otherwise. */
+/* Synchronous rename: primary is bt_rename_dbus_fn (direct
+ * D-Bus, no spawn, fast); fallback is the bluetoothctl select
+ * plus set-alias pipeline with timeout 3 kill guarantee.
+ * Returns BT_RENAME_OK when either path succeeds, fallback
+ * classification otherwise. Invalid MAC or alias never spawns. */
 BtRenameStatus bt_rename_device (const gchar *mac,
                                 const gchar *alias);
 

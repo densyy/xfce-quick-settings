@@ -1922,9 +1922,20 @@ fake_rename_dbus_ok (const gchar *mac,
   return TRUE;
 }
 
-/* RF-007: rename via set-alias repinta a row com o novo nome; com
- * falha do primário, o fallback D-Bus nomeado cobre e ainda
- * conclui como Renamed. */
+static gboolean
+fake_rename_dbus_fail (const gchar *mac,
+                       const gchar *alias,
+                       GError     **error)
+{
+  (void) mac;
+  (void) alias;
+  (void) error;
+  return FALSE;
+}
+
+/* RF-007 D-022: rename primario via D-Bus direto com fallback
+ * select mais set-alias que repinta a row com o novo nome. Sem
+ * stub o D-Bus real falha sem barramento e o fallback cobre. */
 static void
 test_rename_apply_success (void)
 {
@@ -1957,7 +1968,8 @@ test_rename_apply_success (void)
                    "Renaming…");
   g_assert_true (wait_label (qs->bt_status, "Renamed to FoneNovo.", FALSE,
                              5000));
-  g_assert_true (log_has (log, "set-alias 11:22:33:44:55:66"));
+  g_assert_true (log_has (log, "select 11:22:33:44:55:66"));
+  g_assert_true (log_has (log, "set-alias FoneNovo"));
   row = find_row (qs, "11:22:33:44:55:66");
   g_assert_nonnull (row);
   name = g_object_get_data (G_OBJECT (row), "qs-name");
@@ -1972,13 +1984,30 @@ test_rename_fallback_dbus (void)
 {
   BtRenameStatus st;
   GError        *error = NULL;
+  gchar         *log;
+  gchar         *text = NULL;
 
   reset_fake_env ();
   set_path_prefixed ();
-  g_setenv ("QS_FAKE_BT_ALIAS_FAIL", "1", TRUE);
+  log = new_log ();
   bt_rename_set_dbus_fn (fake_rename_dbus_ok);
+  st = bt_rename_device ("11:22:33:44:55:66", "FonePrimario");
+  g_assert_cmpint (st, ==, BT_RENAME_OK);
+  text = read_log (log);
+  if (text != NULL)
+    {
+      g_assert_true (strstr (text, "set-alias") == NULL);
+      g_assert_true (strstr (text, "select") == NULL);
+      g_free (text);
+      text = NULL;
+    }
+  bt_rename_set_dbus_fn (NULL);
+
+  bt_rename_set_dbus_fn (fake_rename_dbus_fail);
   st = bt_rename_device ("11:22:33:44:55:66", "FoneFallback");
   g_assert_cmpint (st, ==, BT_RENAME_OK);
+  g_assert_true (log_has (log, "select 11:22:33:44:55:66"));
+  g_assert_true (log_has (log, "set-alias FoneFallback"));
   bt_rename_set_dbus_fn (NULL);
   g_assert_false (bt_rename_via_dbus (NULL, "x", &error));
   g_assert_nonnull (error);
@@ -1986,7 +2015,9 @@ test_rename_fallback_dbus (void)
   g_assert_false (bt_rename_via_dbus ("11:22:33:44:55:66", NULL, &error));
   g_assert_nonnull (error);
   g_clear_error (&error);
-  g_unsetenv ("QS_FAKE_BT_ALIAS_FAIL");
+  g_unsetenv ("QS_FAKE_LOG");
+  g_remove (log);
+  g_free (log);
   test_subscribe_restore ();
 }
 

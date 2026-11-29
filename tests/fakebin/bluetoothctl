@@ -16,6 +16,12 @@
 #   QS_FAKE_BT_PAIR_FAIL=1|2    falha pair em stdout|stderr
 #   QS_FAKE_BT_TRUST_FAIL=1|2   falha trust em stdout|stderr
 #   QS_FAKE_BT_ALIAS_FAIL=1|2   falha set-alias em stdout|stderr
+#   O fallback D-022 usa sintaxe real valida via stdin em uma
+#   sessao pipe select mais set-alias com timeout 3 externo.
+#   Sem verbo e com stdin em pipe, o fake le o stdin, registra
+#   no log e responde como set-alias.
+#   LIMITACAO CONHECIDA: o fake so registra argv e stdin e sai 0;
+#   nao valida sintaxe CLI real do BlueZ.
 #   QS_FAKE_BT_REMOVE_FAIL=1|2  falha remove em stdout|stderr
 #   QS_FAKE_BT_DISCONNECT_FAIL=1|2 falha disconnect em stdout|stderr
 #   QS_FAKE_BT_CONNECT_DELAY_MS=ms connect demora (ms) antes de responder
@@ -35,6 +41,29 @@
 #   em QS_FAKE_LOG mas nao muda QS_FAKE_BT_STATE).
 echo "$*" >> "${QS_FAKE_LOG:-/dev/null}"
 if [ "$1" = "--timeout" ]; then shift 2; fi
+if [ -z "$1" ]; then
+  if [ -t 0 ]; then
+    printf 'Missing command\n' >&2
+    exit 1
+  fi
+  piped=$(cat)
+  printf '%s\n' "$piped" >> "${QS_FAKE_LOG:-/dev/null}"
+  if [ "${QS_FAKE_BT_ALIAS_FAIL:-0}" = "1" ]; then
+    printf 'Failed to set alias: org.bluez.Error.Failed\n'
+    exit 0
+  fi
+  if [ "${QS_FAKE_BT_ALIAS_FAIL:-0}" = "2" ]; then
+    printf 'Failed to set alias: org.bluez.Error.Failed\n' >&2
+    exit 0
+  fi
+  alias_line=$(printf '%s\n' "$piped" | grep '^set-alias ' | head -n 1)
+  alias_val=${alias_line#set-alias }
+  if [ -z "$alias_val" ]; then
+    alias_val="unknown"
+  fi
+  printf 'Changing %s alias succeeded\n' "$alias_val"
+  exit 0
+fi
 state_file="${QS_FAKE_BT_STATE:-}"
 
 connected_now ()
@@ -224,6 +253,9 @@ case "$1" in
       exit 0
     fi
     printf 'Changing %s alias succeeded\n' "$2"
+    ;;
+  select)
+    printf 'Device %s selected\n' "$2"
     ;;
   remove)
     if [ "${QS_FAKE_BT_REMOVE_FAIL:-0}" = "1" ]; then
