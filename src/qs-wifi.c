@@ -833,6 +833,10 @@ wifi_build_page (GtkWidget     *stack,
 
   wifi_saved_ensure ();
   gtk_stack_add_named (GTK_STACK (stack), page, "wifi");
+  /* Single click connects: without this only double-click/Enter emits
+   * row-activated and a plain click looks dead. */
+  gtk_list_box_set_activate_on_single_click (GTK_LIST_BOX (qs->wifi_list),
+                                             TRUE);
   g_signal_connect (qs->wifi_switch, "notify::active",
                     G_CALLBACK (on_wifi_switch_changed), qs);
   g_signal_connect (qs->wifi_scan, "clicked",

@@ -423,6 +423,17 @@ test_focus_out (void)
     g_test_skip ("pointer on workarea edge");
 }
 
+/* Lógica pura do auto-hide: sem display, sem widgets. */
+static void
+test_should_hide (void)
+{
+  g_assert_false (qs_popup_should_hide (FALSE, FALSE, FALSE, FALSE));
+  g_assert_false (qs_popup_should_hide (TRUE, TRUE, FALSE, FALSE));
+  g_assert_false (qs_popup_should_hide (TRUE, FALSE, TRUE, FALSE));
+  g_assert_false (qs_popup_should_hide (TRUE, FALSE, FALSE, TRUE));
+  g_assert_true (qs_popup_should_hide (TRUE, FALSE, FALSE, FALSE));
+}
+
 /* Escape fecha; outra tecla não. */
 static void
 test_key_press (void)
@@ -478,6 +489,7 @@ main (int argc, char **argv)
   g_test_add_func ("/popup/position_clamps", test_position_clamps);
   g_test_add_func ("/popup/pointer_on_button", test_pointer_on_button);
   g_test_add_func ("/popup/focus_out", test_focus_out);
+  g_test_add_func ("/popup/should_hide", test_should_hide);
   g_test_add_func ("/popup/key_press", test_key_press);
 
   ret = g_test_run ();

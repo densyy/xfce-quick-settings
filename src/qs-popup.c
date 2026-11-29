@@ -93,27 +93,79 @@ qs_popup_pointer_on_button (QuickSettings *qs)
   return (x >= 0 && y >= 0 && x < allocation.width && y < allocation.height);
 }
 
+gboolean
+qs_popup_pointer_inside (QuickSettings *qs)
+{
+  GdkDisplay *display;
+  GdkSeat    *seat;
+  GdkDevice  *pointer;
+  GdkWindow  *popup_window;
+  gint        x = -1;
+  gint        y = -1;
+  gint        w = 0;
+  gint        h = 0;
+
+  if (qs->popup == NULL)
+    return FALSE;
+  popup_window = gtk_widget_get_window (qs->popup);
+  if (popup_window == NULL)
+    return FALSE;
+  display = gtk_widget_get_display (qs->popup);
+  seat = gdk_display_get_default_seat (display);
+  if (seat == NULL)
+    return FALSE;
+  pointer = gdk_seat_get_pointer (seat);
+  if (pointer == NULL)
+    return FALSE;
+  gdk_window_get_device_position (popup_window, pointer, &x, &y, NULL);
+  w = gdk_window_get_width (popup_window);
+  h = gdk_window_get_height (popup_window);
+  return (x >= 0 && y >= 0 && x < w && y < h);
+}
+
+gboolean
+qs_popup_should_hide (gboolean visible,
+                      gboolean grabbed,
+                      gboolean on_button,
+                      gboolean inside)
+{
+  if (!visible)
+    return FALSE;
+  if (grabbed)
+    return FALSE;
+  if (on_button)
+    return FALSE;
+  if (inside)
+    return FALSE;
+  return TRUE;
+}
+
 /* Clicking outside the popup moves focus to another toplevel: hide.
- * Clicks inside only move focus between children, so no event fires.
- * While an in-process grab is active (combo dropdown open, button being
- * pressed) the focus change belongs to that interaction: let it finish
- * instead of hiding underneath it. A focus-out caused by pressing the
- * panel button is also skipped so "clicked" can toggle normally. */
+ * Clicks inside only move focus between children, so no event fires;
+ * when the WM reports one anyway (dialog/menu/combo transitions), the
+ * pointer is still inside and the hide is skipped. While an in-process
+ * grab is active (combo dropdown open, button being pressed) the focus
+ * change belongs to that interaction: let it finish instead of hiding
+ * underneath it. A focus-out caused by pressing the panel button is
+ * also skipped so "clicked" can toggle normally. */
 gboolean
 qs_popup_on_focus_out (GtkWidget     *widget,
                        GdkEventFocus *event,
                        gpointer       user_data)
 {
   QuickSettings *qs = user_data;
+  gboolean       grabbed;
+  gboolean       on_button;
+  gboolean       inside;
 
   (void) widget;
   (void) event;
 
-  if (!gtk_widget_get_visible (qs->popup))
-    return FALSE;
-  if (gtk_grab_get_current () != NULL)
-    return FALSE;
-  if (qs_popup_pointer_on_button (qs))
+  grabbed = (gtk_grab_get_current () != NULL);
+  on_button = qs_popup_pointer_on_button (qs);
+  inside = qs_popup_pointer_inside (qs);
+  if (!qs_popup_should_hide (gtk_widget_get_visible (qs->popup),
+                             grabbed, on_button, inside))
     return FALSE;
   gtk_widget_hide (qs->popup);
   return FALSE;

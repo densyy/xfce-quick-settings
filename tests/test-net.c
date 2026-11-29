@@ -257,6 +257,9 @@ test_net_build_section (void)
   bt_page = gtk_stack_get_child_by_name (GTK_STACK (stack), "bt");
   g_assert_nonnull (wifi_page);
   g_assert_nonnull (bt_page);
+  /* Single click nas linhas Wi-Fi executa a ação (row-activated). */
+  g_assert_true (gtk_list_box_get_activate_on_single_click (
+                   GTK_LIST_BOX (qs->wifi_list)));
   g_assert_nonnull (find_back_button (wifi_page));
   g_assert_nonnull (find_back_button (bt_page));
 

@@ -15,6 +15,16 @@ void qs_popup_position_at_size (QuickSettings *qs,
 /* TRUE while the pointer is over the panel button (i.e. a focus-out was
  * caused by pressing the button itself, not by clicking elsewhere). */
 gboolean qs_popup_pointer_on_button (QuickSettings *qs);
+/* TRUE while the pointer is inside the popup window (i.e. a focus-out
+ * belongs to an in-popup interaction, not to a click elsewhere). */
+gboolean qs_popup_pointer_inside (QuickSettings *qs);
+/* Pure hide decision, headless-testable: hide only when the popup is
+ * visible and the focus change is not explained by a grab, the panel
+ * button press or the pointer still being inside the popup. */
+gboolean qs_popup_should_hide (gboolean visible,
+                               gboolean grabbed,
+                               gboolean on_button,
+                               gboolean inside);
 gboolean qs_popup_on_focus_out (GtkWidget     *widget,
                                 GdkEventFocus *event,
                                 gpointer       user_data);
