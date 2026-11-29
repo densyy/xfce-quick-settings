@@ -60,4 +60,13 @@ void bt_rename_apply (QuickSettings *qs,
                       const gchar   *mac,
                       const gchar   *alias);
 
+/* Remove da row: dialogo de confirmacao e delega a bt_remove_apply. */
+void bt_remove_row (QuickSettings *qs,
+                    GtkListBoxRow *row);
+/* Nucleo do remove sem dialogo (testavel):
+ * `bluetoothctl --timeout 5 remove` em thread com releitura de `info`
+ * para decidir entre deletar ou atualizar a row. */
+void bt_remove_apply (QuickSettings *qs,
+                      const gchar   *mac);
+
 #endif /* QS_NET_H */

@@ -94,7 +94,7 @@ reset_fake_env (void)
     "QS_FAKE_BT_KEEP_STATE", "QS_BT_LINK_TIMEOUT_SECS",
     "QS_BT_SIGNAL_TIMEOUT_SECS",
     "QS_FAKE_BT_PAIR_FAIL", "QS_FAKE_BT_TRUST_FAIL",
-    "QS_FAKE_BT_ALIAS_FAIL",
+    "QS_FAKE_BT_ALIAS_FAIL", "QS_FAKE_BT_REMOVE_FAIL",
     "QS_FAKE_BT_SIGNAL", "QS_FAKE_BT_SIGNAL_PATH",
     "QS_FAKE_BT_SIGNAL_SENDER"
   };
@@ -1990,6 +1990,369 @@ test_rename_fallback_dbus (void)
   test_subscribe_restore ();
 }
 
+/* D-018: remove por row. O dialogo de confirmacao e fechado
+ * automaticamente pelo timeout; cancelar nao gera spawn. */
+static gboolean dialog_seen_remove = FALSE;
+
+static gboolean
+auto_respond_remove_dialog (gpointer data)
+{
+  gboolean cancel = (g_strcmp0 ((const gchar *) data, "cancel") == 0);
+  GList *tops = gtk_window_list_toplevels ();
+  GList *l;
+
+  for (l = tops; l != NULL; l = l->next)
+    {
+      if (GTK_IS_DIALOG (l->data)
+          && g_strcmp0 (gtk_window_get_title (GTK_WINDOW (l->data)),
+                        "Remove device") == 0)
+        {
+          dialog_seen_remove = TRUE;
+          if (cancel)
+            gtk_dialog_response (GTK_DIALOG (l->data),
+                                 GTK_RESPONSE_CANCEL);
+          else
+            gtk_dialog_response (GTK_DIALOG (l->data),
+                                 GTK_RESPONSE_ACCEPT);
+          break;
+        }
+    }
+  g_list_free (tops);
+  return G_SOURCE_CONTINUE;
+}
+
+typedef struct
+{
+  GtkWidget      *list;
+  GdkEventButton *ev;
+  gboolean       *handled;
+} PressData;
+
+static gboolean
+emit_press_once (gpointer data)
+{
+  PressData *p = data;
+
+  g_signal_emit_by_name (p->list, "button-press-event", p->ev,
+                         p->handled);
+  return G_SOURCE_REMOVE;
+}
+
+static GtkWidget *
+find_popup_item (GtkWidget   *menu,
+                 const gchar *label_text)
+{
+  GList *kids = gtk_container_get_children (GTK_CONTAINER (menu));
+  GList *k;
+  GtkWidget *found = NULL;
+
+  for (k = kids; k != NULL; k = k->next)
+    {
+      if (GTK_IS_MENU_ITEM (k->data))
+        {
+          GtkWidget *kid = gtk_bin_get_child (GTK_BIN (k->data));
+
+          if (GTK_IS_LABEL (kid)
+              && g_strcmp0 (gtk_label_get_text (GTK_LABEL (kid)),
+                             label_text) == 0)
+            {
+              found = GTK_WIDGET (k->data);
+              break;
+            }
+        }
+    }
+  g_list_free (kids);
+  return found;
+}
+
+/* RF-001: menu da row contem Remove depois de Rename; ativar abre a
+ * confirmacao e nunca dispara o toggle de clique simples. */
+static void
+test_remove_menu_no_toggle (void)
+{
+  QuickSettings *qs;
+  GtkWidget     *stack;
+  GtkWidget     *row;
+  GtkWidget     *remove_item;
+  GtkWidget     *menu = NULL;
+  GtkWidget     *win;
+  gchar         *log;
+  GdkEventButton ev;
+  GtkAllocation ra;
+  gboolean       handled = FALSE;
+  guint          src;
+
+  if (skip_no_display ())
+    return;
+  reset_fake_env ();
+  set_path_prefixed ();
+  log = new_log ();
+  qs = qs_new ();
+  stack = make_fixture (qs, &stack);
+  bt_free_caches ();
+  g_setenv ("QS_FAKE_BT_DEVICES", "Device 11:22:33:44:55:66 Buds", TRUE);
+  test_subscribe_install ();
+
+  bt_show_page (qs);
+  g_assert_true (wait_load_settled (qs, 5000));
+  row = find_row (qs, "11:22:33:44:55:66");
+  g_assert_nonnull (row);
+  win = gtk_window_new (GTK_WINDOW_TOPLEVEL);
+  gtk_container_add (GTK_CONTAINER (win), stack);
+  gtk_widget_show_all (win);
+  run_loop_ms (100);
+  gtk_widget_get_allocation (row, &ra);
+
+  memset (&ev, 0, sizeof (ev));
+  ev.type = GDK_BUTTON_PRESS;
+  ev.window = gtk_widget_get_window (qs->bt_list);
+  ev.time = gtk_get_current_event_time ();
+  ev.button = 3;
+  ev.x = (gdouble) ra.x + 1.0;
+  ev.y = (gdouble) ra.y + 1.0;
+  dialog_seen_remove = FALSE;
+  src = g_timeout_add (50, auto_respond_remove_dialog, "cancel");
+  {
+    PressData pd = { qs->bt_list, &ev, &handled };
+
+    handled = FALSE;
+    g_idle_add (emit_press_once, &pd);
+    run_loop_ms (300);
+  }
+  g_assert_true (handled);
+  menu = gtk_grab_get_current ();
+  g_assert_nonnull (menu);
+  g_assert_true (GTK_IS_MENU (menu));
+  {
+    GList *kids = gtk_container_get_children (GTK_CONTAINER (menu));
+    GList *k;
+    const gchar *labels[3] = { NULL, NULL, NULL };
+    guint i = 0;
+
+    for (k = kids; k != NULL && i < 3; k = k->next, i++)
+      {
+        GtkWidget *kid = gtk_bin_get_child (GTK_BIN (k->data));
+
+        if (GTK_IS_LABEL (kid))
+          labels[i] = gtk_label_get_text (GTK_LABEL (kid));
+      }
+    g_assert_cmpuint (g_list_length (kids), ==, 3);
+    g_assert_cmpstr (labels[0], ==, "Trust");
+    g_assert_cmpstr (labels[1], ==, "Rename…");
+    g_assert_cmpstr (labels[2], ==, "Remove…");
+    g_list_free (kids);
+  }
+  /* Clique simples com o menu aberto e suprimido: nao gera spawn. */
+  g_signal_emit_by_name (qs->bt_list, "row-selected", row);
+  run_loop_ms (200);
+  g_assert_false (log_has (log, "info 11:22:33:44:55:66"));
+
+  remove_item = find_popup_item (menu, "Remove…");
+  g_assert_nonnull (remove_item);
+  gtk_menu_item_activate (GTK_MENU_ITEM (remove_item));
+  run_loop_ms (300);
+  g_assert_true (dialog_seen_remove);
+  g_assert_false (log_has (log, "remove 11:22:33:44:55:66"));
+  g_assert_false (log_has (log, "connect"));
+
+  g_source_remove (src);
+  test_subscribe_restore ();
+  gtk_widget_destroy (win);
+  free_fixture (qs, NULL, log);
+}
+
+/* RF-005: confirmar o remove deleta cache e row; o removido era o
+ * conectado, entao bt_sub volta a On com feedback Removed. */
+static void
+test_remove_apply_success (void)
+{
+  QuickSettings *qs;
+  GtkWidget     *stack;
+  GtkWidget     *row;
+  gchar         *log;
+
+  if (skip_no_display ())
+    return;
+  reset_fake_env ();
+  set_path_prefixed ();
+  log = new_log ();
+  qs = qs_new ();
+  stack = make_fixture (qs, &stack);
+  bt_free_caches ();
+  g_setenv ("QS_FAKE_BT_DEVICES", "Device 11:22:33:44:55:66 Buds", TRUE);
+  g_setenv ("QS_FAKE_BT_CONNECTED", "Device 11:22:33:44:55:66 Buds",
+            TRUE);
+  g_setenv ("QS_FAKE_BT_INFO_FAIL", "1", TRUE);
+  test_subscribe_install ();
+
+  bt_show_page (qs);
+  g_assert_true (wait_load_settled (qs, 5000));
+  row = find_row (qs, "11:22:33:44:55:66");
+  g_assert_nonnull (row);
+  g_assert_cmpstr (gtk_label_get_text (GTK_LABEL (qs->bt_sub)), ==,
+                   "Buds");
+
+  bt_remove_apply (qs, "11:22:33:44:55:66");
+  g_assert_cmpstr (gtk_label_get_text (GTK_LABEL (qs->bt_status)), ==,
+                   "Removing…");
+  g_assert_true (wait_label (qs->bt_status, "Removed Buds.", FALSE,
+                             5000));
+  g_assert_true (log_has (log, "remove 11:22:33:44:55:66"));
+  g_assert_true (log_has (log, "info 11:22:33:44:55:66"));
+  g_assert_null (find_row (qs, "11:22:33:44:55:66"));
+  g_assert_cmpuint (bt_row_count (qs), ==, 0);
+  g_assert_cmpstr (gtk_label_get_text (GTK_LABEL (qs->bt_sub)), ==,
+                   "On");
+
+  test_subscribe_restore ();
+  free_fixture (qs, stack, log);
+}
+
+/* RF-005: falha do verbo mantem cache e row com feedback; apos
+ * liberar o busy, nova tentativa com info presente atualiza a row. */
+static void
+test_remove_apply_failure (void)
+{
+  QuickSettings *qs;
+  GtkWidget     *stack;
+  GtkWidget     *row;
+  gchar         *log;
+
+  if (skip_no_display ())
+    return;
+  reset_fake_env ();
+  set_path_prefixed ();
+  log = new_log ();
+  qs = qs_new ();
+  stack = make_fixture (qs, &stack);
+  bt_free_caches ();
+  g_setenv ("QS_FAKE_BT_DEVICES", "Device 11:22:33:44:55:66 Buds", TRUE);
+  g_setenv ("QS_FAKE_BT_REMOVE_FAIL", "1", TRUE);
+  test_subscribe_install ();
+
+  bt_show_page (qs);
+  g_assert_true (wait_load_settled (qs, 5000));
+  row = find_row (qs, "11:22:33:44:55:66");
+  g_assert_nonnull (row);
+
+  bt_remove_apply (qs, "11:22:33:44:55:66");
+  g_assert_cmpstr (gtk_label_get_text (GTK_LABEL (qs->bt_status)), ==,
+                   "Removing…");
+  g_assert_true (wait_label (qs->bt_status, "Failed to remove Buds.",
+                             FALSE, 5000));
+  g_assert_true (log_has (log, "remove 11:22:33:44:55:66"));
+  row = find_row (qs, "11:22:33:44:55:66");
+  g_assert_nonnull (row);
+
+  /* Busy liberou: sem falha, o verbo passa e a releitura de info
+   * ainda enxerga o dispositivo, entao a row e atualizada. */
+  g_unsetenv ("QS_FAKE_BT_REMOVE_FAIL");
+  bt_remove_apply (qs, "11:22:33:44:55:66");
+  g_assert_true (wait_label (qs->bt_status, "Removed Buds.", FALSE,
+                             5000));
+  g_assert_cmpuint (log_count (log, "remove 11:22:33:44:55:66"), ==, 2);
+  row = find_row (qs, "11:22:33:44:55:66");
+  g_assert_nonnull (row);
+
+  test_subscribe_restore ();
+  free_fixture (qs, stack, log);
+}
+
+/* RF-005/RNF-004: guards de MAC invalido, busy/duplo clique, widget
+ * morto e row insensivel nunca geram spawn duplo nem tocam widget. */
+static void
+test_remove_guards (void)
+{
+  QuickSettings *qs;
+  GtkWidget     *stack;
+  GtkWidget     *row;
+  gchar         *log;
+
+  if (skip_no_display ())
+    return;
+  reset_fake_env ();
+  set_path_prefixed ();
+  log = new_log ();
+  qs = qs_new ();
+  stack = make_fixture (qs, &stack);
+  bt_free_caches ();
+
+  row = make_plain_row (qs, "11:22:33:44:55:66", "Buds");
+
+  bt_remove_apply (qs, "invalido");
+  g_assert_cmpstr (gtk_label_get_text (GTK_LABEL (qs->bt_status)), ==,
+                   "Dispositivo inválido.");
+  g_assert_cmpuint (log_count (log, "remove"), ==, 0);
+
+  /* Duplo clique: a segunda chamada encontra busy e nao gera spawn. */
+  bt_remove_apply (qs, "11:22:33:44:55:66");
+  bt_remove_apply (qs, "11:22:33:44:55:66");
+  g_assert_cmpstr (gtk_label_get_text (GTK_LABEL (qs->bt_status)), ==,
+                   "Ocupado, aguarde…");
+  g_assert_true (wait_label (qs->bt_status, "Removed Buds.", FALSE,
+                             5000));
+  g_assert_cmpuint (log_count (log, "remove 11:22:33:44:55:66"), ==, 1);
+
+  /* Widget morto: nada acontece e nada e tocado. */
+  qs->dead = TRUE;
+  bt_remove_apply (qs, "11:22:33:44:55:66");
+  run_loop_ms (200);
+  g_assert_cmpuint (log_count (log, "remove 11:22:33:44:55:66"), ==, 1);
+  bt_cancel_all ();
+  run_loop_ms (100);
+  g_assert_cmpuint (log_count (log, "remove 11:22:33:44:55:66"), ==, 1);
+
+  /* Row insensivel via dialogo: feedback sem abrir confirmacao. */
+  qs->dead = FALSE;
+  gtk_widget_set_sensitive (row, FALSE);
+  bt_remove_row (qs, GTK_LIST_BOX_ROW (row));
+  g_assert_cmpstr (gtk_label_get_text (GTK_LABEL (qs->bt_status)), ==,
+                   "Ocupado, aguarde…");
+  g_assert_cmpuint (log_count (log, "remove 11:22:33:44:55:66"), ==, 1);
+
+  free_fixture (qs, stack, log);
+}
+
+/* RF-005: cancelar a confirmacao nao gera spawn do verbo. */
+static void
+test_remove_cancel_no_spawn (void)
+{
+  QuickSettings *qs;
+  GtkWidget     *stack;
+  GtkWidget     *row;
+  gchar         *log;
+  guint          src;
+
+  if (skip_no_display ())
+    return;
+  reset_fake_env ();
+  set_path_prefixed ();
+  log = new_log ();
+  qs = qs_new ();
+  stack = make_fixture (qs, &stack);
+  bt_free_caches ();
+  g_setenv ("QS_FAKE_BT_DEVICES", "Device 11:22:33:44:55:66 Buds", TRUE);
+  test_subscribe_install ();
+
+  bt_show_page (qs);
+  g_assert_true (wait_load_settled (qs, 5000));
+  row = find_row (qs, "11:22:33:44:55:66");
+  g_assert_nonnull (row);
+
+  dialog_seen_remove = FALSE;
+  src = g_timeout_add (50, auto_respond_remove_dialog, "cancel");
+  bt_remove_row (qs, GTK_LIST_BOX_ROW (row));
+  g_source_remove (src);
+  g_assert_true (dialog_seen_remove);
+  run_loop_ms (200);
+  g_assert_false (log_has (log, "remove"));
+  row = find_row (qs, "11:22:33:44:55:66");
+  g_assert_nonnull (row);
+
+  test_subscribe_restore ();
+  free_fixture (qs, stack, log);
+}
+
 static void
 test_hide_nameless_devices (void)
 {
@@ -2133,6 +2496,13 @@ main (int argc, char **argv)
   g_test_add_func ("/bt-flow/trust_row", test_trust_row_success);
   g_test_add_func ("/bt-flow/agent_negative", test_agent_path_negative);
   g_test_add_func ("/bt-flow/rename_apply", test_rename_apply_success);
+  g_test_add_func ("/bt-flow/remove_menu", test_remove_menu_no_toggle);
+  g_test_add_func ("/bt-flow/remove_apply", test_remove_apply_success);
+  g_test_add_func ("/bt-flow/remove_failure",
+                   test_remove_apply_failure);
+  g_test_add_func ("/bt-flow/remove_guards", test_remove_guards);
+  g_test_add_func ("/bt-flow/remove_cancel",
+                   test_remove_cancel_no_spawn);
   g_test_add_func ("/bt-flow/rename_fallback", test_rename_fallback_dbus);
   g_test_add_func ("/bt-flow/hide_nameless", test_hide_nameless_devices);
   g_test_add_func ("/bt-flow/teardown", test_teardown_idempotent);

@@ -756,3 +756,73 @@ bt_rename_device (const gchar *mac,
     return BT_RENAME_OK;
   return primary;
 }
+
+/* --- Remove standalone (D-018): build, classify and sync without
+ * GTK and without D-Bus fallback. Removal disconnects as a side
+ * effect, so no explicit disconnect precedes the verb. */
+
+gchar *
+bt_build_remove_command (const gchar *mac)
+{
+  gchar *mac_q = NULL;
+  gchar *cmd = NULL;
+
+  if (!bt_mac_is_valid (mac))
+    return NULL;
+  mac_q = g_shell_quote (mac);
+  cmd = g_strdup_printf ("bluetoothctl --timeout 5 remove %s", mac_q);
+  g_free (mac_q);
+  return cmd;
+}
+
+BtRemoveStatus
+bt_classify_remove_output (const gchar *output,
+                           const gchar *errout)
+{
+  if (bt_str_contains_ci (output, "successful")
+      || bt_str_contains_ci (errout, "successful")
+      || bt_str_contains_ci (output, "succeeded")
+      || bt_str_contains_ci (errout, "succeeded")
+      || bt_str_contains_ci (output, "removed")
+      || bt_str_contains_ci (errout, "removed")
+      || bt_str_contains_ci (output, "deleted")
+      || bt_str_contains_ci (errout, "deleted"))
+    return BT_REMOVE_OK;
+  if (bt_str_contains_ci (output, "authenticationfailed")
+      || bt_str_contains_ci (errout, "authenticationfailed")
+      || bt_str_contains_ci (output, "authentication failed")
+      || bt_str_contains_ci (errout, "authentication failed"))
+    return BT_REMOVE_AUTH_FAILED;
+  if (bt_str_contains_ci (output, "no agent")
+      || bt_str_contains_ci (errout, "no agent"))
+    return BT_REMOVE_NO_AGENT;
+  return BT_REMOVE_FAILED;
+}
+
+BtRemoveStatus
+bt_remove_device (const gchar *mac)
+{
+  gchar          *cmd = NULL;
+  gchar          *output = NULL;
+  gchar          *errout = NULL;
+  gint            status = 0;
+  gboolean        spawned = FALSE;
+  BtRemoveStatus  result = BT_REMOVE_FAILED;
+
+  cmd = bt_build_remove_command (mac);
+  if (cmd == NULL)
+    return BT_REMOVE_FAILED;
+  spawned = g_spawn_command_line_sync (cmd, &output, &errout,
+                                       &status, NULL);
+  g_free (cmd);
+  if (!spawned)
+    {
+      g_free (output);
+      g_free (errout);
+      return BT_REMOVE_FAILED;
+    }
+  result = bt_classify_remove_output (output, errout);
+  g_free (output);
+  g_free (errout);
+  return result;
+}

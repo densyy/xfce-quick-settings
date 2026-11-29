@@ -16,6 +16,7 @@
 #   QS_FAKE_BT_PAIR_FAIL=1|2    falha pair em stdout|stderr
 #   QS_FAKE_BT_TRUST_FAIL=1|2   falha trust em stdout|stderr
 #   QS_FAKE_BT_ALIAS_FAIL=1|2   falha set-alias em stdout|stderr
+#   QS_FAKE_BT_REMOVE_FAIL=1|2  falha remove em stdout|stderr
 #   QS_FAKE_BT_DISCONNECT_FAIL=1|2 falha disconnect em stdout|stderr
 #   QS_FAKE_BT_CONNECT_DELAY_MS=ms connect demora (ms) antes de responder
 #   QS_FAKE_BT_CONNECT_STATE_EARLY=1 connect marca o estado Connected=yes
@@ -223,6 +224,17 @@ case "$1" in
       exit 0
     fi
     printf 'Changing %s alias succeeded\n' "$2"
+    ;;
+  remove)
+    if [ "${QS_FAKE_BT_REMOVE_FAIL:-0}" = "1" ]; then
+      printf 'Failed to remove: org.bluez.Error.Failed\n'
+      exit 0
+    fi
+    if [ "${QS_FAKE_BT_REMOVE_FAIL:-0}" = "2" ]; then
+      printf 'Failed to remove: org.bluez.Error.Failed\n' >&2
+      exit 0
+    fi
+    printf 'Device %s removed\n' "$2"
     ;;
   power)
     exit 0

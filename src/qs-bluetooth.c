@@ -1810,8 +1810,309 @@ bt_rename_row (QuickSettings *qs,
   g_free (alias);
 }
 
-/* Menu de contexto da row (TASK-007): botao direito sobre a row abre
- * Trust e Rename sem disparar o toggle de clique simples. */
+/* Remove por row (D-018, RF-001/RF-005): dialogo de confirmacao e
+ * bt_remove_apply executa `bluetoothctl --timeout 5 remove` em thread
+ * (sem travar a UI) com releitura de `info` para decidir entre
+ * deletar (dispositivo sumiu) ou atualizar a row, limpando bt_sub
+ * quando o removido era o conectado. */
+
+typedef struct
+{
+  QuickSettings *qs;
+  gchar *mac;
+  gchar *name;
+  BtRemoveStatus status;
+  gboolean paired;
+  gboolean trusted;
+  gboolean connected;
+  gboolean have_info;
+  gboolean gone;
+  gboolean was_connected;
+} BtRemoveOp;
+
+static void
+bt_remove_op_free (BtRemoveOp *op)
+{
+  if (op == NULL)
+    return;
+  qs_unref (op->qs);
+  g_free (op->mac);
+  g_free (op->name);
+  g_free (op);
+}
+
+static gboolean
+bt_remove_info_gone (const gchar *info)
+{
+  if (info == NULL || *info == '\0')
+    return TRUE;
+  if (bt_str_contains_ci (info, "failed")
+      || bt_str_contains_ci (info, "unable")
+      || bt_str_contains_ci (info, "not available")
+      || bt_str_contains_ci (info, "no such device")
+      || bt_str_contains_ci (info, "unknown device")
+      || bt_str_contains_ci (info, "no default controller")
+      || bt_str_contains_ci (info, "invalid"))
+    return TRUE;
+  return FALSE;
+}
+
+static void
+bt_cache_delete (const gchar *mac)
+{
+  GList *l;
+
+  if (mac == NULL)
+    return;
+  for (l = bt_cache_devs; l != NULL; l = l->next)
+    {
+      BtDevice *dev = l->data;
+
+      if (dev != NULL && g_strcmp0 (dev->mac, mac) == 0)
+        {
+          bt_cache_devs = g_list_remove_link (bt_cache_devs, l);
+          bt_device_free (dev);
+          g_list_free_1 (l);
+          break;
+        }
+    }
+}
+
+static gboolean
+bt_remove_idle (gpointer data)
+{
+  BtRemoveOp *op = data;
+  QuickSettings *qs = op->qs;
+  gchar *copy;
+
+  if (!g_atomic_int_get (&qs->dead))
+    {
+      if (op->status == BT_REMOVE_OK)
+        {
+          GtkWidget *row;
+          gchar *msg;
+
+          if (op->gone)
+            {
+              bt_cache_delete (op->mac);
+              if (qs->bt_list != NULL && GTK_IS_WIDGET (qs->bt_list))
+                {
+                  row = bt_find_row (qs, op->mac);
+                  if (row != NULL)
+                    gtk_container_remove (GTK_CONTAINER (qs->bt_list),
+                                          row);
+                }
+              if (op->was_connected)
+                {
+                  g_free (qs->bt_connected_name);
+                  qs->bt_connected_name = NULL;
+                  if (qs->bt_sub != NULL && GTK_IS_LABEL (qs->bt_sub))
+                    gtk_label_set_text (GTK_LABEL (qs->bt_sub), "On");
+                }
+            }
+          else if (op->have_info)
+            {
+              bt_cache_update (op->mac, op->paired, op->trusted,
+                               op->connected, TRUE);
+              row = bt_find_row (qs, op->mac);
+              if (row != NULL)
+                bt_update_row (qs, op->mac, op->connected, op->paired);
+            }
+          msg = g_strdup_printf ("Removed %s.", op->name);
+          if (qs->bt_status != NULL && GTK_IS_LABEL (qs->bt_status))
+            gtk_label_set_text (GTK_LABEL (qs->bt_status), msg);
+          g_free (msg);
+        }
+      else
+        {
+          const gchar *why = NULL;
+          gchar *msg;
+
+          if (op->status == BT_REMOVE_AUTH_FAILED)
+            why = "authentication failed";
+          else if (op->status == BT_REMOVE_NO_AGENT)
+            why = "no agent available";
+          if (why != NULL)
+            msg = g_strdup_printf ("Failed to remove %s: %s.", op->name,
+                                   why);
+          else
+            msg = g_strdup_printf ("Failed to remove %s.", op->name);
+          if (qs->bt_status != NULL && GTK_IS_LABEL (qs->bt_status))
+            gtk_label_set_text (GTK_LABEL (qs->bt_status), msg);
+          g_free (msg);
+        }
+    }
+  copy = (op->mac != NULL) ? g_strdup (op->mac) : NULL;
+  bt_clear_busy_mac (copy);
+  g_free (copy);
+  bt_remove_op_free (op);
+  return G_SOURCE_REMOVE;
+}
+
+static gpointer
+bt_remove_thread (gpointer data)
+{
+  BtRemoveOp *op = data;
+
+  if (!g_atomic_int_get (&op->qs->dead))
+    op->status = bt_remove_device (op->mac);
+  else
+    op->status = BT_REMOVE_FAILED;
+  op->gone = FALSE;
+  if (op->status == BT_REMOVE_OK && !g_atomic_int_get (&op->qs->dead))
+    {
+      gchar *mac_q = g_shell_quote (op->mac);
+      gchar *cmd = g_strdup_printf ("bluetoothctl --timeout 1 info %s",
+                                    mac_q);
+      gchar *info;
+
+      g_free (mac_q);
+      info = run_command (cmd);
+      g_free (cmd);
+      if (info != NULL)
+        {
+          bt_info_text_flags (info, &op->paired, &op->trusted,
+                              &op->connected);
+          op->have_info = TRUE;
+        }
+      op->gone = bt_remove_info_gone (info);
+      g_free (info);
+    }
+  g_idle_add (bt_remove_idle, op);
+  return NULL;
+}
+
+void
+bt_remove_apply (QuickSettings *qs,
+                 const gchar   *mac)
+{
+  BtRemoveOp *op;
+  GtkWidget *row = NULL;
+  const gchar *cur = NULL;
+
+  if (qs == NULL || g_atomic_int_get (&qs->dead))
+    return;
+  if (!bt_mac_is_valid (mac))
+    {
+      if (qs->bt_status != NULL && GTK_IS_LABEL (qs->bt_status))
+        gtk_label_set_text (GTK_LABEL (qs->bt_status),
+                            "Dispositivo inválido.");
+      return;
+    }
+  if (bt_filling || bt_is_busy_mac (mac))
+    {
+      if (qs->bt_status != NULL && GTK_IS_LABEL (qs->bt_status))
+        gtk_label_set_text (GTK_LABEL (qs->bt_status),
+                            "Ocupado, aguarde…");
+      return;
+    }
+  if (qs->bt_list != NULL && GTK_IS_WIDGET (qs->bt_list))
+    row = bt_find_row (qs, mac);
+  op = g_new0 (BtRemoveOp, 1);
+  op->qs = qs;
+  op->mac = g_strdup (mac);
+  if (row != NULL)
+    {
+      cur = g_object_get_data (G_OBJECT (row), "qs-name");
+      op->was_connected =
+        GPOINTER_TO_INT (g_object_get_data (G_OBJECT (row),
+                                            "qs-connected"));
+    }
+  op->name = g_strdup (cur != NULL ? cur : mac);
+  op->status = BT_REMOVE_FAILED;
+  op->paired = FALSE;
+  op->trusted = FALSE;
+  op->connected = FALSE;
+  op->have_info = FALSE;
+  op->gone = FALSE;
+  bt_set_busy_mac (mac);
+  qs_ref (qs);
+  if (qs->bt_status != NULL && GTK_IS_LABEL (qs->bt_status))
+    gtk_label_set_text (GTK_LABEL (qs->bt_status), "Removing…");
+  if (!bt_spawn_named ("qs-bt-remove", bt_remove_thread, op))
+    {
+      gchar *copy = g_strdup (mac);
+      gchar *msg;
+
+      msg = g_strdup_printf ("Failed to remove %s.", op->name);
+      if (qs->bt_status != NULL && GTK_IS_LABEL (qs->bt_status))
+        gtk_label_set_text (GTK_LABEL (qs->bt_status), msg);
+      g_free (msg);
+      qs_unref (qs);
+      bt_clear_busy_mac (copy);
+      g_free (copy);
+      bt_remove_op_free (op);
+    }
+}
+
+void
+bt_remove_row (QuickSettings *qs,
+               GtkListBoxRow *row)
+{
+  const gchar *mac;
+  const gchar *cur;
+  GtkWidget *dialog;
+  GtkWidget *area;
+  GtkWidget *label;
+  GtkWidget *top = NULL;
+  GtkWindow *parent = NULL;
+  gchar *prompt;
+  gint response;
+
+  if (qs == NULL || row == NULL || g_atomic_int_get (&qs->dead))
+    return;
+  if (!gtk_widget_get_sensitive (GTK_WIDGET (row)))
+    {
+      if (qs->bt_status != NULL && GTK_IS_LABEL (qs->bt_status))
+        gtk_label_set_text (GTK_LABEL (qs->bt_status),
+                            "Ocupado, aguarde…");
+      return;
+    }
+  mac = g_object_get_data (G_OBJECT (row), "qs-mac");
+  cur = g_object_get_data (G_OBJECT (row), "qs-name");
+  if (mac == NULL || !bt_mac_is_valid (mac))
+    {
+      if (qs->bt_status != NULL && GTK_IS_LABEL (qs->bt_status))
+        gtk_label_set_text (GTK_LABEL (qs->bt_status),
+                            "Dispositivo inválido.");
+      return;
+    }
+  if (bt_filling || bt_is_busy_mac (mac))
+    {
+      if (qs->bt_status != NULL && GTK_IS_LABEL (qs->bt_status))
+        gtk_label_set_text (GTK_LABEL (qs->bt_status),
+                            "Ocupado, aguarde…");
+      return;
+    }
+  if (gdk_display_get_default () == NULL)
+    return;
+  if (qs->bt_list != NULL && GTK_IS_WIDGET (qs->bt_list))
+    top = gtk_widget_get_toplevel (qs->bt_list);
+  if (top != NULL && GTK_IS_WINDOW (top))
+    parent = GTK_WINDOW (top);
+  dialog = gtk_dialog_new_with_buttons ("Remove device", parent,
+                                        GTK_DIALOG_MODAL
+                                        | GTK_DIALOG_DESTROY_WITH_PARENT,
+                                        "_Cancel", GTK_RESPONSE_CANCEL,
+                                        "_Remove", GTK_RESPONSE_ACCEPT,
+                                        NULL);
+  area = gtk_dialog_get_content_area (GTK_DIALOG (dialog));
+  prompt = g_strdup_printf ("Remove %s?",
+                            cur != NULL ? cur : mac);
+  label = gtk_label_new (prompt);
+  g_free (prompt);
+  gtk_box_pack_start (GTK_BOX (area), label, FALSE, FALSE, 6);
+  gtk_widget_show_all (dialog);
+  response = gtk_dialog_run (GTK_DIALOG (dialog));
+  gtk_widget_destroy (dialog);
+  if (response != GTK_RESPONSE_ACCEPT)
+    return;
+  bt_remove_apply (qs, mac);
+}
+
+/* Menu de contexto da row (TASK-007, D-018): botao direito sobre a
+ * row abre Trust, Rename e Remove sem disparar o toggle de clique
+ * simples. */
 
 static void
 bt_on_menu_trust (GtkMenuItem *item,
@@ -1855,6 +2156,27 @@ bt_on_menu_rename (GtkMenuItem *item,
   bt_rename_row (qs, row);
 }
 
+static void
+bt_on_menu_remove (GtkMenuItem *item,
+                   gpointer     user_data)
+{
+  QuickSettings *qs;
+  GtkListBoxRow *row;
+
+  (void) user_data;
+  qs = g_object_get_data (G_OBJECT (item), "qs-bt-qs");
+  row = g_object_get_data (G_OBJECT (item), "qs-bt-row");
+  if (qs == NULL || row == NULL)
+    {
+      if (qs != NULL && qs->bt_status != NULL
+          && GTK_IS_LABEL (qs->bt_status))
+        gtk_label_set_text (GTK_LABEL (qs->bt_status),
+                            "Dispositivo inválido.");
+      return;
+    }
+  bt_remove_row (qs, row);
+}
+
 static gboolean
 bt_list_button_press (GtkWidget      *widget,
                       GdkEventButton *event,
@@ -1865,6 +2187,7 @@ bt_list_button_press (GtkWidget      *widget,
   GtkWidget *menu;
   GtkWidget *trust_item;
   GtkWidget *rename_item;
+  GtkWidget *remove_item;
 
   if (event == NULL || event->type != GDK_BUTTON_PRESS
       || event->button != 3)
@@ -1879,18 +2202,25 @@ bt_list_button_press (GtkWidget      *widget,
   menu = gtk_menu_new ();
   trust_item = gtk_menu_item_new_with_label ("Trust");
   rename_item = gtk_menu_item_new_with_label ("Rename…");
+  remove_item = gtk_menu_item_new_with_label ("Remove…");
   g_object_set_data (G_OBJECT (trust_item), "qs-bt-qs", qs);
   g_object_set_data_full (G_OBJECT (trust_item), "qs-bt-row",
                           g_object_ref (row), g_object_unref);
   g_object_set_data (G_OBJECT (rename_item), "qs-bt-qs", qs);
   g_object_set_data_full (G_OBJECT (rename_item), "qs-bt-row",
                           g_object_ref (row), g_object_unref);
+  g_object_set_data (G_OBJECT (remove_item), "qs-bt-qs", qs);
+  g_object_set_data_full (G_OBJECT (remove_item), "qs-bt-row",
+                          g_object_ref (row), g_object_unref);
   g_signal_connect (trust_item, "activate",
                     G_CALLBACK (bt_on_menu_trust), NULL);
   g_signal_connect (rename_item, "activate",
                     G_CALLBACK (bt_on_menu_rename), NULL);
+  g_signal_connect (remove_item, "activate",
+                    G_CALLBACK (bt_on_menu_remove), NULL);
   gtk_menu_shell_append (GTK_MENU_SHELL (menu), trust_item);
   gtk_menu_shell_append (GTK_MENU_SHELL (menu), rename_item);
+  gtk_menu_shell_append (GTK_MENU_SHELL (menu), remove_item);
   g_signal_connect (menu, "deactivate",
                     G_CALLBACK (bt_suppress_on_menu), NULL);
   g_signal_connect (menu, "deactivate",

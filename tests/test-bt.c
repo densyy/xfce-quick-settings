@@ -777,6 +777,81 @@ test_rename_helpers (void)
   pop_path ();
 }
 
+static void
+test_remove_helpers (void)
+{
+  gchar *cmd;
+
+  g_assert_true (bt_mac_is_valid ("11:22:33:44:55:66"));
+  g_assert_false (bt_mac_is_valid (NULL));
+  g_assert_false (bt_mac_is_valid ("11-22-33-44-55-66"));
+  cmd = bt_build_remove_command ("11:22:33:44:55:66");
+  g_assert_nonnull (cmd);
+  g_assert_true (strstr (cmd, "remove") != NULL);
+  g_assert_true (strstr (cmd, "--timeout 5") != NULL);
+  g_assert_true (strstr (cmd, "11:22:33:44:55:66") != NULL);
+  g_free (cmd);
+  g_assert_null (bt_build_remove_command (NULL));
+  g_assert_null (bt_build_remove_command ("invalido"));
+  g_assert_cmpint (bt_classify_remove_output (
+    "Device 11:22:33:44:55:66 removed", ""), ==, BT_REMOVE_OK);
+  g_assert_cmpint (bt_classify_remove_output (
+    "Removal successful", ""), ==, BT_REMOVE_OK);
+  g_assert_cmpint (bt_classify_remove_output (
+    "Deleting device succeeded", ""), ==, BT_REMOVE_OK);
+  g_assert_cmpint (bt_classify_remove_output (
+    "Failed to remove: authentication failed", ""), ==,
+    BT_REMOVE_AUTH_FAILED);
+  g_assert_cmpint (bt_classify_remove_output (
+    "", "No agent available"), ==, BT_REMOVE_NO_AGENT);
+  g_assert_cmpint (bt_classify_remove_output (
+    "Failed to remove", ""), ==, BT_REMOVE_FAILED);
+  g_assert_cmpint (bt_classify_remove_output (NULL, NULL), ==,
+                   BT_REMOVE_FAILED);
+  g_assert_cmpint (bt_classify_remove_output ("", ""), ==,
+                   BT_REMOVE_FAILED);
+
+  push_fakebin ();
+  {
+    const gchar *log = "/tmp/qs-test-bt-remove-cmd.log";
+    gchar *text = NULL;
+
+    g_setenv ("QS_FAKE_LOG", log, TRUE);
+    g_remove (log);
+    g_assert_cmpint (bt_remove_device ("11:22:33:44:55:66"), ==,
+                     BT_REMOVE_OK);
+    g_assert_true (g_file_get_contents (log, &text, NULL, NULL));
+    g_assert_true (strstr (text, "--timeout 5 remove 11:22:33:44:55:66")
+                   != NULL);
+    g_free (text);
+    text = NULL;
+    g_unsetenv ("QS_FAKE_LOG");
+    g_remove (log);
+
+    g_setenv ("QS_FAKE_LOG", log, TRUE);
+    g_remove (log);
+    g_assert_cmpint (bt_remove_device ("11-22-33-44-55-66"), ==,
+                     BT_REMOVE_FAILED);
+    if (g_file_get_contents (log, &text, NULL, NULL))
+      {
+        g_assert_true (strstr (text, "remove") == NULL);
+        g_free (text);
+      }
+    g_unsetenv ("QS_FAKE_LOG");
+    g_remove (log);
+  }
+  g_setenv ("QS_FAKE_BT_REMOVE_FAIL", "1", TRUE);
+  g_assert_cmpint (bt_remove_device ("11:22:33:44:55:66"), ==,
+                   BT_REMOVE_FAILED);
+  g_unsetenv ("QS_FAKE_BT_REMOVE_FAIL");
+  g_setenv ("QS_FAKE_BT_REMOVE_FAIL", "2", TRUE);
+  g_assert_cmpint (bt_remove_device ("11:22:33:44:55:66"), ==,
+                   BT_REMOVE_FAILED);
+  g_unsetenv ("QS_FAKE_BT_REMOVE_FAIL");
+  g_assert_cmpint (bt_remove_device (NULL), ==, BT_REMOVE_FAILED);
+  pop_path ();
+}
+
 static gboolean
 stub_rename_dbus_ok (const gchar *mac,
                      const gchar *alias,
@@ -867,6 +942,7 @@ main (gint argc, gchar **argv)
   g_test_add_func ("/bt/trust_helpers", test_trust_helpers);
   g_test_add_func ("/bt/rename_helpers", test_rename_helpers);
   g_test_add_func ("/bt/rename_fallback", test_rename_fallback_named);
+  g_test_add_func ("/bt/remove_helpers", test_remove_helpers);
   g_test_add_func ("/bt/agent_path", test_agent_path_matches);
   return g_test_run ();
 }

@@ -120,4 +120,28 @@ void bt_rename_set_dbus_fn (BtRenameDbusFn fn);
 BtRenameStatus bt_rename_device (const gchar *mac,
                                 const gchar *alias);
 
+/* Remove outcome. AUTH/AGENT keep their own codes for feedback;
+ * every other failure maps to FAILED; empty output never counts
+ * as OK. */
+typedef enum
+{
+  BT_REMOVE_OK = 0,
+  BT_REMOVE_FAILED = 1,
+  BT_REMOVE_AUTH_FAILED = 2,
+  BT_REMOVE_NO_AGENT = 3
+} BtRemoveStatus;
+
+/* Pure command builder (caller frees, NULL on invalid input).
+ * Uses g_shell_quote like the trust and rename builders. */
+gchar *bt_build_remove_command (const gchar *mac);
+
+/* Pure output classifier. Removal verbs (removed, deleted) count as
+ * success; auth and agent failures keep their own codes. */
+BtRemoveStatus bt_classify_remove_output (const gchar *output,
+                                          const gchar *errout);
+
+/* Synchronous remove via bluetoothctl. Returns BT_REMOVE_OK on
+ * success text, classified failure otherwise. */
+BtRemoveStatus bt_remove_device (const gchar *mac);
+
 #endif /* QS_BT_BACKEND_H */
