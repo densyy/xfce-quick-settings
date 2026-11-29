@@ -1657,8 +1657,20 @@ bt_rename_apply (QuickSettings *qs,
 
   if (qs == NULL || g_atomic_int_get (&qs->dead))
     return;
-  if (!bt_mac_is_valid (mac) || !bt_alias_is_valid (alias))
-    return;
+  if (!bt_mac_is_valid (mac))
+    {
+      if (qs->bt_status != NULL && GTK_IS_LABEL (qs->bt_status))
+        gtk_label_set_text (GTK_LABEL (qs->bt_status),
+                            "Dispositivo inválido.");
+      return;
+    }
+  if (!bt_alias_is_valid (alias))
+    {
+      if (qs->bt_status != NULL && GTK_IS_LABEL (qs->bt_status))
+        gtk_label_set_text (GTK_LABEL (qs->bt_status),
+                            "Nome invalido.");
+      return;
+    }
   if (bt_filling || bt_is_busy_mac (mac))
     {
       if (qs->bt_status != NULL && GTK_IS_LABEL (qs->bt_status))
@@ -1693,7 +1705,12 @@ bt_rename_apply (QuickSettings *qs,
   if (!bt_spawn_named ("qs-bt-rename", bt_rename_thread, op))
     {
       gchar *copy = g_strdup (mac);
+      gchar *msg;
 
+      msg = g_strdup_printf ("Failed to rename %s.", op->old_name);
+      if (qs->bt_status != NULL && GTK_IS_LABEL (qs->bt_status))
+        gtk_label_set_text (GTK_LABEL (qs->bt_status), msg);
+      g_free (msg);
       qs_unref (qs);
       bt_clear_busy_mac (copy);
       g_free (copy);
@@ -1718,11 +1735,28 @@ bt_rename_row (QuickSettings *qs,
   if (qs == NULL || row == NULL || g_atomic_int_get (&qs->dead))
     return;
   if (!gtk_widget_get_sensitive (GTK_WIDGET (row)))
-    return;
+    {
+      if (qs->bt_status != NULL && GTK_IS_LABEL (qs->bt_status))
+        gtk_label_set_text (GTK_LABEL (qs->bt_status),
+                            "Ocupado, aguarde…");
+      return;
+    }
   mac = g_object_get_data (G_OBJECT (row), "qs-mac");
   cur = g_object_get_data (G_OBJECT (row), "qs-name");
   if (mac == NULL || !bt_mac_is_valid (mac))
-    return;
+    {
+      if (qs->bt_status != NULL && GTK_IS_LABEL (qs->bt_status))
+        gtk_label_set_text (GTK_LABEL (qs->bt_status),
+                            "Dispositivo inválido.");
+      return;
+    }
+  if (bt_filling || bt_is_busy_mac (mac))
+    {
+      if (qs->bt_status != NULL && GTK_IS_LABEL (qs->bt_status))
+        gtk_label_set_text (GTK_LABEL (qs->bt_status),
+                            "Ocupado, aguarde…");
+      return;
+    }
   if (gdk_display_get_default () == NULL)
     return;
   if (qs->bt_list != NULL && GTK_IS_WIDGET (qs->bt_list))
@@ -1810,6 +1844,14 @@ bt_on_menu_rename (GtkMenuItem *item,
   (void) user_data;
   qs = g_object_get_data (G_OBJECT (item), "qs-bt-qs");
   row = g_object_get_data (G_OBJECT (item), "qs-bt-row");
+  if (qs == NULL || row == NULL)
+    {
+      if (qs != NULL && qs->bt_status != NULL
+          && GTK_IS_LABEL (qs->bt_status))
+        gtk_label_set_text (GTK_LABEL (qs->bt_status),
+                            "Dispositivo inválido.");
+      return;
+    }
   bt_rename_row (qs, row);
 }
 

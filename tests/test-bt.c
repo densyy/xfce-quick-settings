@@ -743,8 +743,34 @@ test_rename_helpers (void)
     "Failed to set alias", ""), ==, BT_RENAME_FAILED);
 
   push_fakebin ();
-  g_assert_cmpint (bt_rename_device ("11:22:33:44:55:66", "FoneNovo"),
-                   ==, BT_RENAME_OK);
+  {
+    const gchar *log = "/tmp/qs-test-bt-rename-cmd.log";
+    gchar *text = NULL;
+
+    g_setenv ("QS_FAKE_LOG", log, TRUE);
+    g_remove (log);
+    g_assert_cmpint (bt_rename_device ("11:22:33:44:55:66", "FoneNovo"),
+                     ==, BT_RENAME_OK);
+    g_assert_true (g_file_get_contents (log, &text, NULL, NULL));
+    g_assert_true (strstr (text, "--timeout 5 set-alias 11:22:33:44:55:66")
+                   != NULL);
+    g_free (text);
+    text = NULL;
+    g_unsetenv ("QS_FAKE_LOG");
+    g_remove (log);
+
+    g_setenv ("QS_FAKE_LOG", log, TRUE);
+    g_remove (log);
+    g_assert_cmpint (bt_rename_device ("11-22-33-44-55-66", "FoneNovo"),
+                     ==, BT_RENAME_FAILED);
+    if (g_file_get_contents (log, &text, NULL, NULL))
+      {
+        g_assert_true (strstr (text, "set-alias") == NULL);
+        g_free (text);
+      }
+    g_unsetenv ("QS_FAKE_LOG");
+    g_remove (log);
+  }
   g_assert_cmpint (bt_rename_device (NULL, "x"), ==, BT_RENAME_FAILED);
   g_assert_cmpint (bt_rename_device ("11:22:33:44:55:66", NULL),
                    ==, BT_RENAME_FAILED);
