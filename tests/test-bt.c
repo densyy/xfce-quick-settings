@@ -413,6 +413,67 @@ test_dash_mac_filter (void)
 }
 
 static void
+test_mac_alias_any_sep (void)
+{
+  GList    *devs;
+  BtDevice *hit;
+
+  push_fakebin ();
+  g_setenv ("QS_FAKE_BT_DEVICES",
+            "Device AA:BB:CC:DD:EE:31 AA;BB;CC;DD;EE;31\n"
+            "Device AA:BB:CC:DD:EE:32 AA_BB_CC_DD_EE_32\n"
+            "Device AA:BB:CC:DD:EE:33 AA|BB|CC|DD|EE|33\n"
+            "Device AA:BB:CC:DD:EE:34 AA.BB.CC.DD.EE.34\n"
+            "Device AA:BB:CC:DD:EE:35 AA:BB:CC:DD:EE:35\n"
+            "Device AA:BB:CC:DD:EE:36 AA-BB-CC-DD-EE-36\n"
+            "Device AA:BB:CC:DD:EE:37 JBL Flip\n"
+            "Device AA:BB:CC:DD:EE:38 Mi Band\n"
+            "Device AA:BB:CC:DD:EE:39 JBL;Flip\n"
+            "Device 11:22:33:44:55:66 Buds",
+            TRUE);
+  g_setenv ("QS_FAKE_BT_PAIRED", "", TRUE);
+  g_setenv ("QS_FAKE_BT_TRUSTED", "", TRUE);
+  g_setenv ("QS_FAKE_BT_CONNECTED", "", TRUE);
+  devs = list_bt_devices ();
+  g_assert_nonnull (devs);
+  g_assert_null (find_dev (devs, "AA:BB:CC:DD:EE:31"));
+  g_assert_null (find_dev (devs, "AA:BB:CC:DD:EE:32"));
+  g_assert_null (find_dev (devs, "AA:BB:CC:DD:EE:33"));
+  g_assert_null (find_dev (devs, "AA:BB:CC:DD:EE:34"));
+  g_assert_null (find_dev (devs, "AA:BB:CC:DD:EE:35"));
+  g_assert_null (find_dev (devs, "AA:BB:CC:DD:EE:36"));
+  hit = find_dev (devs, "AA:BB:CC:DD:EE:37");
+  g_assert_nonnull (hit);
+  g_assert_cmpstr (hit->name, ==, "JBL Flip");
+  hit = find_dev (devs, "AA:BB:CC:DD:EE:38");
+  g_assert_nonnull (hit);
+  g_assert_cmpstr (hit->name, ==, "Mi Band");
+  hit = find_dev (devs, "AA:BB:CC:DD:EE:39");
+  g_assert_nonnull (hit);
+  g_assert_cmpstr (hit->name, ==, "JBL;Flip");
+  hit = find_dev (devs, "11:22:33:44:55:66");
+  g_assert_nonnull (hit);
+  g_assert_cmpstr (hit->name, ==, "Buds");
+  g_assert_cmpuint (g_list_length (devs), ==, 4);
+  g_list_free_full (devs, bt_device_free);
+  g_unsetenv ("QS_FAKE_BT_DEVICES");
+  g_unsetenv ("QS_FAKE_BT_PAIRED");
+  g_unsetenv ("QS_FAKE_BT_TRUSTED");
+  g_unsetenv ("QS_FAKE_BT_CONNECTED");
+  pop_path ();
+
+  /* O gate de spawn continua estrito: separador amplo nunca vira MAC. */
+  g_assert_true (bt_mac_is_valid ("AA:BB:CC:DD:EE:FF"));
+  g_assert_false (bt_mac_is_valid ("AA;BB;CC;DD;EE;FF"));
+  g_assert_false (bt_mac_is_valid ("AA_BB_CC_DD_EE_FF"));
+  g_assert_false (bt_mac_is_valid ("AA|BB|CC|DD|EE|FF"));
+  g_assert_false (bt_mac_is_valid ("AA.BB.CC.DD.EE.FF"));
+  g_assert_null (bt_build_trust_command ("AA;BB;CC;DD;EE;FF"));
+  g_assert_null (bt_build_rename_command ("AA;BB;CC;DD;EE;FF", "Fone"));
+  g_assert_null (bt_build_remove_command ("AA|BB|CC|DD|EE|FF"));
+}
+
+static void
 test_pair_fail (void)
 {
   gchar *output;
@@ -934,6 +995,7 @@ main (gint argc, gchar **argv)
   g_test_add_func ("/bt/signal_wrong_type", test_signal_wrong_type);
   g_test_add_func ("/bt/signal_nulls", test_signal_nulls);
   g_test_add_func ("/bt/dash_mac_filter", test_dash_mac_filter);
+  g_test_add_func ("/bt/mac_alias_any_sep", test_mac_alias_any_sep);
   g_test_add_func ("/bt/pair_fail", test_pair_fail);
   g_test_add_func ("/bt/trust_verb", test_trust_verb);
   g_test_add_func ("/bt/alias_verb", test_alias_verb);

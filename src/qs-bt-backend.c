@@ -152,6 +152,17 @@ typedef enum
   BT_FLAG_CONNECTED
 } BtFlagKind;
 
+/* Display-only separator for MAC-like names (never a spawn gate).
+ * Any single non-alphanumeric byte counts as a separator, so a name
+ * shaped like a MAC with ':', '-', ';', '_', '.', '|' or any other
+ * symbol is hidden from the device list. Linear scan, no regex
+ * engine and no backtracking. */
+static gboolean
+display_sep_is_symbol (gchar c)
+{
+  return !g_ascii_isalnum (c);
+}
+
 static gboolean
 canon_hex12 (const gchar *s,
              gchar        out[13])
@@ -161,7 +172,7 @@ canon_hex12 (const gchar *s,
 
   for (p = s; *p != '\0'; p++)
     {
-      if (*p == '-' || *p == ':')
+      if (display_sep_is_symbol (*p))
         continue;
       if (len >= 12 || !g_ascii_isxdigit (*p))
         return FALSE;
@@ -173,6 +184,10 @@ canon_hex12 (const gchar *s,
   return TRUE;
 }
 
+/* Display-only check: TRUE when the device name is the same MAC as
+ * the address, ignoring any single-symbol separators or no
+ * separators at all. Never used to validate spawn input; the spawn
+ * gate stays strict in bt_mac_is_valid below. */
 static gboolean
 name_is_mac_alias (const gchar *name,
                    const gchar *mac)
@@ -482,6 +497,11 @@ bt_signal_event_matches (const gchar *object_path,
  * AlreadyExists counts as success and auth/agent failures keep
  * their own codes for UI feedback. */
 
+/* Spawn gate (anti-injection): strict AA:BB:CC:DD:EE:FF only.
+ * Never widen this for display purposes; MAC-like display names
+ * with other separators are filtered by name_is_mac_alias above
+ * and never reach a spawn. Every bluetoothctl spawn below goes
+ * through this allowlist plus g_shell_quote. */
 gboolean
 bt_mac_is_valid (const gchar *mac)
 {

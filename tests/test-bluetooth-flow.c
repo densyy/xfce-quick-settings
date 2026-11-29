@@ -2420,6 +2420,50 @@ test_hide_nameless_devices (void)
 }
 
 static void
+test_hide_mac_any_sep_devices (void)
+{
+  QuickSettings *qs;
+  GtkWidget     *stack;
+  GtkWidget     *row;
+  gchar         *log;
+
+  if (skip_no_display ())
+    return;
+  reset_fake_env ();
+  set_path_prefixed ();
+  log = new_log ();
+  qs = qs_new ();
+  stack = make_fixture (qs, &stack);
+  bt_free_caches ();
+
+  g_setenv ("QS_FAKE_BT_DEVICES",
+            "Device AA:BB:CC:DD:EE:31 AA;BB;CC;DD;EE;31\n"
+            "Device AA:BB:CC:DD:EE:32 AA_BB_CC_DD_EE_32\n"
+            "Device AA:BB:CC:DD:EE:33 AA|BB|CC|DD|EE|33\n"
+            "Device AA:BB:CC:DD:EE:34 AA.BB.CC.DD.EE.34\n"
+            "Device AA:BB:CC:DD:EE:35 JBL Flip\n"
+            "Device 11:22:33:44:55:66 Buds",
+            TRUE);
+  g_setenv ("QS_FAKE_BT_PAIRED", "", TRUE);
+  g_setenv ("QS_FAKE_BT_TRUSTED", "", TRUE);
+  g_setenv ("QS_FAKE_BT_CONNECTED", "", TRUE);
+
+  bt_show_page (qs);
+  g_assert_true (wait_load_settled (qs, 5000));
+  g_assert_cmpuint (bt_row_count (qs), ==, 2);
+  g_assert_null (find_row (qs, "AA:BB:CC:DD:EE:31"));
+  g_assert_null (find_row (qs, "AA:BB:CC:DD:EE:32"));
+  g_assert_null (find_row (qs, "AA:BB:CC:DD:EE:33"));
+  g_assert_null (find_row (qs, "AA:BB:CC:DD:EE:34"));
+  row = find_row (qs, "AA:BB:CC:DD:EE:35");
+  g_assert_nonnull (row);
+  row = find_row (qs, "11:22:33:44:55:66");
+  g_assert_nonnull (row);
+
+  free_fixture (qs, stack, log);
+}
+
+static void
 test_teardown_idempotent (void)
 {
   QuickSettings *qs;
@@ -2505,6 +2549,7 @@ main (int argc, char **argv)
                    test_remove_cancel_no_spawn);
   g_test_add_func ("/bt-flow/rename_fallback", test_rename_fallback_dbus);
   g_test_add_func ("/bt-flow/hide_nameless", test_hide_nameless_devices);
+  g_test_add_func ("/bt-flow/hide_mac_any_sep", test_hide_mac_any_sep_devices);
   g_test_add_func ("/bt-flow/teardown", test_teardown_idempotent);
 
   return g_test_run ();
