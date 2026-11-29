@@ -864,3 +864,29 @@ bt_remove_device (const gchar *mac)
   g_free (errout);
   return result;
 }
+
+BtMenuAction
+bt_menu_action_for_tag (const gchar *tag)
+{
+  if (tag == NULL)
+    return BT_MENU_NONE;
+  if (g_strcmp0 (tag, "trust") == 0)
+    return BT_MENU_TRUST;
+  if (g_strcmp0 (tag, "rename") == 0)
+    return BT_MENU_RENAME;
+  if (g_strcmp0 (tag, "remove") == 0)
+    return BT_MENU_REMOVE;
+  return BT_MENU_NONE;
+}
+
+gboolean
+bt_menu_claim (gpointer item)
+{
+  if (item == NULL)
+    return FALSE;
+  if (g_object_get_data (G_OBJECT (item), "qs-fired") != NULL)
+    return FALSE;
+  g_object_set_data (G_OBJECT (item), "qs-fired",
+                     GINT_TO_POINTER (TRUE));
+  return TRUE;
+}

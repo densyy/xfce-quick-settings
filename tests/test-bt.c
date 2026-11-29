@@ -985,6 +985,40 @@ test_remove_helpers (void)
   pop_path ();
 }
 
+static void
+test_menu_action_for_tag (void)
+{
+  g_assert_cmpint (bt_menu_action_for_tag ("trust"), ==, BT_MENU_TRUST);
+  g_assert_cmpint (bt_menu_action_for_tag ("rename"), ==,
+                   BT_MENU_RENAME);
+  g_assert_cmpint (bt_menu_action_for_tag ("remove"), ==,
+                   BT_MENU_REMOVE);
+  g_assert_cmpint (bt_menu_action_for_tag (NULL), ==, BT_MENU_NONE);
+  g_assert_cmpint (bt_menu_action_for_tag (""), ==, BT_MENU_NONE);
+  g_assert_cmpint (bt_menu_action_for_tag ("Trust"), ==, BT_MENU_NONE);
+  g_assert_cmpint (bt_menu_action_for_tag ("rename…"), ==, BT_MENU_NONE);
+  g_assert_cmpint (bt_menu_action_for_tag ("activate"), ==,
+                   BT_MENU_NONE);
+}
+
+static void
+test_menu_claim_once (void)
+{
+  GObject *first;
+  GObject *second;
+
+  g_assert_false (bt_menu_claim (NULL));
+  first = g_object_new (G_TYPE_OBJECT, NULL);
+  second = g_object_new (G_TYPE_OBJECT, NULL);
+  g_assert_true (bt_menu_claim (first));
+  g_assert_false (bt_menu_claim (first));
+  g_assert_true (bt_menu_claim (second));
+  g_assert_false (bt_menu_claim (first));
+  g_assert_false (bt_menu_claim (second));
+  g_object_unref (first);
+  g_object_unref (second);
+}
+
 static gboolean
 stub_rename_dbus_ok (const gchar *mac,
                      const gchar *alias,
@@ -1122,6 +1156,8 @@ main (gint argc, gchar **argv)
   g_test_add_func ("/bt/rename_helpers", test_rename_helpers);
   g_test_add_func ("/bt/rename_fallback", test_rename_fallback_named);
   g_test_add_func ("/bt/remove_helpers", test_remove_helpers);
+  g_test_add_func ("/bt/menu_action_for_tag", test_menu_action_for_tag);
+  g_test_add_func ("/bt/menu_claim_once", test_menu_claim_once);
   g_test_add_func ("/bt/agent_path", test_agent_path_matches);
   return g_test_run ();
 }

@@ -153,4 +153,23 @@ BtRemoveStatus bt_classify_remove_output (const gchar *output,
  * success text, classified failure otherwise. */
 BtRemoveStatus bt_remove_device (const gchar *mac);
 
+/* Menu de contexto (row): em producao o GtkMenuShell nao emite
+ * "activate" nesse fluxo, entao a acao dispara no release do botao
+ * 1. O despacho abaixo e puro (tag para acao) e a trava abaixo
+ * garante exatamente uma execucao por item, cobertos por teste. */
+typedef enum
+{
+  BT_MENU_NONE = 0,
+  BT_MENU_TRUST = 1,
+  BT_MENU_RENAME = 2,
+  BT_MENU_REMOVE = 3
+} BtMenuAction;
+
+BtMenuAction bt_menu_action_for_tag (const gchar *tag);
+
+/* Trava anti-duplo por item (release e activate tardio disputam a
+ * mesma acao). Opera sobre qualquer GObject via "qs-fired"; a
+ * primeira chamada retorna TRUE e marca, as seguintes FALSE. */
+gboolean bt_menu_claim (gpointer item);
+
 #endif /* QS_BT_BACKEND_H */

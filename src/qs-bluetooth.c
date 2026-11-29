@@ -2112,7 +2112,10 @@ bt_remove_row (QuickSettings *qs,
 
 /* Menu de contexto da row (TASK-007, D-018): botao direito sobre a
  * row abre Trust, Rename e Remove sem disparar o toggle de clique
- * simples. */
+ * simples. Em producao o GtkMenuShell nao emite "activate" nesse fluxo
+ * (press e release chegam, mas SELECTED fica (none)); por isso a acao
+ * dispara no release do botao 1 com trava anti-duplo por item
+ * (bt_menu_claim em qs-bt-backend, coberta por teste). */
 
 static void
 bt_on_menu_trust (GtkMenuItem *item,
@@ -2122,6 +2125,8 @@ bt_on_menu_trust (GtkMenuItem *item,
   GtkListBoxRow *row;
 
   (void) user_data;
+  if (!bt_menu_claim (item))
+    return;
   qs = g_object_get_data (G_OBJECT (item), "qs-bt-qs");
   row = g_object_get_data (G_OBJECT (item), "qs-bt-row");
   if (qs == NULL || row == NULL)
@@ -2143,6 +2148,8 @@ bt_on_menu_rename (GtkMenuItem *item,
   GtkListBoxRow *row;
 
   (void) user_data;
+  if (!bt_menu_claim (item))
+    return;
   qs = g_object_get_data (G_OBJECT (item), "qs-bt-qs");
   row = g_object_get_data (G_OBJECT (item), "qs-bt-row");
   if (qs == NULL || row == NULL)
@@ -2164,6 +2171,8 @@ bt_on_menu_remove (GtkMenuItem *item,
   GtkListBoxRow *row;
 
   (void) user_data;
+  if (!bt_menu_claim (item))
+    return;
   qs = g_object_get_data (G_OBJECT (item), "qs-bt-qs");
   row = g_object_get_data (G_OBJECT (item), "qs-bt-row");
   if (qs == NULL || row == NULL)
@@ -2175,6 +2184,37 @@ bt_on_menu_remove (GtkMenuItem *item,
       return;
     }
   bt_remove_row (qs, row);
+}
+
+/* Disparo por release (ver nota em bt_menu_claim): reutiliza os
+ * handlers de activate para a mesma acao exatamente uma vez. */
+static gboolean
+bt_menu_item_release (GtkWidget      *widget,
+                      GdkEventButton *event,
+                      gpointer        user_data)
+{
+  const gchar *tag = user_data;
+
+  if (event != NULL && event->button != 1)
+    return FALSE;
+  if (widget == NULL || tag == NULL)
+    return FALSE;
+  switch (bt_menu_action_for_tag (tag))
+    {
+    case BT_MENU_TRUST:
+      bt_on_menu_trust (GTK_MENU_ITEM (widget), NULL);
+      break;
+    case BT_MENU_RENAME:
+      bt_on_menu_rename (GTK_MENU_ITEM (widget), NULL);
+      break;
+    case BT_MENU_REMOVE:
+      bt_on_menu_remove (GTK_MENU_ITEM (widget), NULL);
+      break;
+    case BT_MENU_NONE:
+    default:
+      break;
+    }
+  return FALSE;
 }
 
 static gboolean
@@ -2218,6 +2258,12 @@ bt_list_button_press (GtkWidget      *widget,
                     G_CALLBACK (bt_on_menu_rename), NULL);
   g_signal_connect (remove_item, "activate",
                     G_CALLBACK (bt_on_menu_remove), NULL);
+  g_signal_connect (trust_item, "button-release-event",
+                    G_CALLBACK (bt_menu_item_release), "trust");
+  g_signal_connect (rename_item, "button-release-event",
+                    G_CALLBACK (bt_menu_item_release), "rename");
+  g_signal_connect (remove_item, "button-release-event",
+                    G_CALLBACK (bt_menu_item_release), "remove");
   gtk_menu_shell_append (GTK_MENU_SHELL (menu), trust_item);
   gtk_menu_shell_append (GTK_MENU_SHELL (menu), rename_item);
   gtk_menu_shell_append (GTK_MENU_SHELL (menu), remove_item);
