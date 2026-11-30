@@ -9,7 +9,7 @@ static const gchar *skip_fs[] = {
   "efivarfs", "autofs", "bpf", "binfmt_misc", NULL
 };
 
-/* Remote filesystems are skipped before any statvfs. */
+
 static gboolean
 fs_is_network (const gchar *fstype,
                const gchar *device)
@@ -73,33 +73,30 @@ sysmon_swaps_path (void)
   return "/proc/swaps";
 }
 
-gboolean
-sysmon_read_memory (guint64 *total_kb,
-                    guint64 *avail_kb)
+static gboolean
+meminfo_parse_lines (gchar   **lines,
+                     guint64 *total_kb,
+                     guint64 *avail_kb)
 {
-  gchar  *content = NULL;
-  gchar **lines;
-  gint    i;
   gboolean have_total = FALSE;
   gboolean have_avail = FALSE;
-  guint64  free_kb = 0;
-  guint64  buffers_kb = 0;
-  guint64  cached_kb = 0;
+  guint64 free_kb = 0;
+  guint64 buffers_kb = 0;
+  guint64 cached_kb = 0;
+  guint64 total = 0;
+  guint64 avail = 0;
+  gint i;
 
-  if (!g_file_get_contents ("/proc/meminfo", &content, NULL, NULL))
-    return FALSE;
-  lines = g_strsplit (content, "\n", -1);
-  g_free (content);
   for (i = 0; lines[i] != NULL; i++)
     {
       if (g_str_has_prefix (lines[i], "MemTotal:"))
         {
-          *total_kb = g_ascii_strtoull (lines[i] + strlen ("MemTotal:"), NULL, 10);
+          total = g_ascii_strtoull (lines[i] + strlen ("MemTotal:"), NULL, 10);
           have_total = TRUE;
         }
       else if (g_str_has_prefix (lines[i], "MemAvailable:"))
         {
-          *avail_kb = g_ascii_strtoull (lines[i] + strlen ("MemAvailable:"), NULL, 10);
+          avail = g_ascii_strtoull (lines[i] + strlen ("MemAvailable:"), NULL, 10);
           have_avail = TRUE;
         }
       else if (g_str_has_prefix (lines[i], "MemFree:"))
@@ -109,66 +106,116 @@ sysmon_read_memory (guint64 *total_kb,
       else if (g_str_has_prefix (lines[i], "Cached:"))
         cached_kb = g_ascii_strtoull (lines[i] + strlen ("Cached:"), NULL, 10);
     }
-  g_strfreev (lines);
   if (!have_total)
     return FALSE;
   if (!have_avail)
-    *avail_kb = free_kb + buffers_kb + cached_kb;
+    avail = free_kb + buffers_kb + cached_kb;
+  *total_kb = total;
+  *avail_kb = avail;
   return TRUE;
 }
 
-/* CPU usage 0-100. First call uses since-boot averages, then deltas. */
-gdouble
-sysmon_read_cpu (QuickSettings *qs)
+gboolean
+sysmon_read_memory (guint64 *total_kb,
+                    guint64 *avail_kb)
 {
-  gchar   *content = NULL;
-  gchar  **lines;
-  gchar  **fields;
-  guint64  nums[10] = { 0 };
-  guint64  total = 0;
-  guint64  idle;
-  gint     i;
-  gint     n = 0;
-  gdouble  percent;
+  gchar *content = NULL;
+  gchar **lines;
+  gboolean ok;
 
-  if (!g_file_get_contents ("/proc/stat", &content, NULL, NULL))
-    return -1.0;
-  lines = g_strsplit (content, "\n", 3);
+  if (!g_file_get_contents ("/proc/meminfo", &content, NULL, NULL))
+    return FALSE;
+  lines = g_strsplit (content, "\n", -1);
   g_free (content);
-  if (lines[0] == NULL || !g_str_has_prefix (lines[0], "cpu "))
-    {
-      g_strfreev (lines);
-      return -1.0;
-    }
-  fields = g_strsplit (g_strstrip (lines[0] + strlen ("cpu ")), " ", -1);
+  ok = meminfo_parse_lines (lines, total_kb, avail_kb);
   g_strfreev (lines);
+  return ok;
+}
+
+
+static gboolean
+cpu_parse_line (const gchar *line,
+                guint64     *total,
+                guint64     *idle)
+{
+  gchar *stripped;
+  gchar **fields;
+  guint64 nums[10] = { 0 };
+  guint64 sum = 0;
+  gint i;
+  gint n = 0;
+
+  if (line == NULL || !g_str_has_prefix (line, "cpu "))
+    return FALSE;
+  stripped = g_strstrip (g_strdup (line + strlen ("cpu ")));
+  fields = g_strsplit (stripped, " ", -1);
+  g_free (stripped);
   for (i = 0; fields[i] != NULL && n < 10; i++)
     {
       if (fields[i][0] == '\0')
         continue;
       nums[n] = g_ascii_strtoull (fields[i], NULL, 10);
-      total += nums[n];
+      sum += nums[n];
       n++;
     }
   g_strfreev (fields);
-  idle = nums[3] + nums[4]; /* idle + iowait */
+  if (sum == 0)
+    return FALSE;
+  *total = sum;
+  *idle = nums[3] + nums[4];
+  return TRUE;
+}
+
+static gdouble
+cpu_percent_from_delta (guint64  total,
+                       guint64  idle,
+                       guint64  prev_total,
+                       guint64  prev_idle,
+                       gboolean have_prev)
+{
+  gdouble percent;
+
   if (total == 0)
     return -1.0;
-  if (!qs->sysmon_have_prev || total <= qs->sysmon_prev_total)
+  if (!have_prev || total <= prev_total)
     percent = 100.0 * (1.0 - (gdouble) idle / (gdouble) total);
   else
     {
-      guint64 d_total = total - qs->sysmon_prev_total;
-      guint64 d_idle = (idle >= qs->sysmon_prev_idle)
-                       ? idle - qs->sysmon_prev_idle : 0;
+      guint64 d_total = total - prev_total;
+      guint64 d_idle = (idle >= prev_idle) ? idle - prev_idle : 0;
 
       percent = (d_total == 0) ? 0.0
                                : 100.0 * (1.0 - (gdouble) d_idle / (gdouble) d_total);
     }
+  return CLAMP (percent, 0.0, 100.0);
+}
+
+gdouble
+sysmon_read_cpu (QuickSettings *qs)
+{
+  gchar *content = NULL;
+  gchar **lines;
+  guint64 total = 0;
+  guint64 idle = 0;
+  gdouble percent;
+
+  if (!g_file_get_contents ("/proc/stat", &content, NULL, NULL))
+    return -1.0;
+  lines = g_strsplit (content, "\n", 3);
+  g_free (content);
+  if (lines[0] == NULL || !cpu_parse_line (lines[0], &total, &idle))
+    {
+      g_strfreev (lines);
+      return -1.0;
+    }
+  g_strfreev (lines);
+  percent = cpu_percent_from_delta (total, idle, qs->sysmon_prev_total,
+                                    qs->sysmon_prev_idle,
+                                    qs->sysmon_have_prev);
   qs->sysmon_prev_total = total;
   qs->sysmon_prev_idle = idle;
   qs->sysmon_have_prev = TRUE;
-  return CLAMP (percent, 0.0, 100.0);
+  return percent;
 }
 
 static gchar *
@@ -191,7 +238,7 @@ sysmon_bytes_text (guint64 bytes,
   return out;
 }
 
-/* /proc/mounts escapes space/tab/newline/backslash as octal. */
+
 gchar *
 unescape_mount (const gchar *s)
 {
@@ -235,9 +282,7 @@ sysmon_free_disks (GPtrArray *disks)
   g_ptr_array_free (disks, TRUE);
 }
 
-/* One entry per device: the same partition often appears under several
- * mount points (bind mounts, btrfs subvolumes). Caller frees the list
- * with sysmon_free_disks. Swap agrega /proc/swaps em uma linha "swap". */
+
 static void
 swaps_fold_line (const gchar *line,
                  guint64     *total_kb,
@@ -311,9 +356,7 @@ sysmon_read_swaps (void)
   return swaps;
 }
 
-/* One entry per device: the same partition often appears under several
- * mount points (bind mounts, btrfs subvolumes). Caller frees the list
- * with sysmon_free_disks. */
+
 static void
 disks_fold_line (GHashTable *seen,
                  const gchar *line,
@@ -347,7 +390,7 @@ disks_fold_line (GHashTable *seen,
       return;
     }
   g_hash_table_add (seen, g_strdup (device));
-  /* f_bfree, not f_bavail: reserved root blocks would inflate usage. */
+
   total = (guint64) st.f_blocks * st.f_frsize;
   if (total < 1073741824)
     {
@@ -404,7 +447,7 @@ sysmon_read_disks (void)
   return disks;
 }
 
-/* Key of device names in /proc/mounts (parse only, no statvfs) plus swaps. */
+
 static void
 mounts_key_fold_line (GHashTable *seen,
                       const gchar *line,

@@ -6,7 +6,7 @@
 #include <errno.h>
 #include <string.h>
 
-/* Debounce do slider: um apply por rajada de "value-changed". */
+
 #define BRIGHT_DEBOUNCE_MS 70
 
 typedef enum
@@ -19,7 +19,7 @@ typedef enum
   BRIGHT_NONE
 } BrightBackend;
 
-/* Cache (só tocado na main thread; worker só faz spawn, nunca lê isso). */
+
 static BrightBackend bright_backend = BRIGHT_UNKNOWN;
 static gchar *bright_dev = NULL;
 static gchar *bright_xout = NULL;
@@ -29,8 +29,7 @@ static gboolean bright_has_xback = FALSE;
 static gboolean bright_has_xrandr = FALSE;
 static gboolean bright_tools_probed = FALSE;
 
-/* Raiz sysfs. QS_BACKLIGHT_DIR permite aos testes isolar um diretório
- * temporário (sem tocar em /sys); ausente, usa o caminho real. */
+
 static const gchar *
 bright_sysfs_root (void)
 {
@@ -69,34 +68,7 @@ qs_parse_double_checked (const gchar *s,
   return TRUE;
 }
 
-/* Primeiro "NN%" do texto (saída brightnessctl -m), ou -1. Versão validada
- * local: não depende de parse_first_percent (que usa atoi no qs-util). */
-static gint
-bright_parse_first_percent (const gchar *text)
-{
-  const gchar *pct;
-  const gchar *start;
-  gchar *num = NULL;
-  gint value = -1;
 
-  if (text == NULL)
-    return -1;
-  pct = strchr (text, '%');
-  if (pct == NULL)
-    return -1;
-  start = pct;
-  while (start > text && g_ascii_isdigit (*(start - 1)))
-    start--;
-  if (start == pct)
-    return -1;
-  num = g_strndup (start, (gsize) (pct - start));
-  if (!qs_parse_int_checked (num, &value))
-    value = -1;
-  g_free (num);
-  return value;
-}
-
-/* Nome de device seguro para interpolar sem quote ([A-Za-z0-9_+-]). */
 static gboolean
 bright_valid_dev (const gchar *s)
 {
@@ -110,8 +82,7 @@ bright_valid_dev (const gchar *s)
   return TRUE;
 }
 
-/* Melhor device em /sys/class/backlight, ou NULL (caller frees).
- * Descarta max<=0 ou ilegível; prefere nativo a acpi_video*. */
+
 static gchar *
 pick_backlight_device (void)
 {
@@ -175,7 +146,7 @@ bright_probe_tools (void)
     }
 }
 
-/* Device em cache (pick uma vez). Borrowed, pode ser NULL. */
+
 static const gchar *
 bright_ensure_dev (void)
 {
@@ -189,7 +160,7 @@ bright_ensure_dev (void)
   return bright_dev;
 }
 
-/* Backend barato (sem spawn): PATH + readdir uma vez, depois cache. */
+
 static BrightBackend
 bright_probe_backend (void)
 {
@@ -201,7 +172,7 @@ bright_probe_backend (void)
   if (bright_has_ctl)
     {
       bright_backend = BRIGHT_CTL;
-      (void) bright_ensure_dev (); /* para o -d */
+      (void) bright_ensure_dev ();
       return bright_backend;
     }
   dev = bright_ensure_dev ();
@@ -224,8 +195,7 @@ bright_probe_backend (void)
   return bright_backend;
 }
 
-/* Invalida backend (força re-probe barato na próxima vez). Usado quando o
- * backend em cache falha (binário removido, sysfs sumiu). */
+
 static void
 bright_invalidate_backend (void)
 {
@@ -235,7 +205,7 @@ bright_invalidate_backend (void)
   bright_ctl_bin = NULL;
 }
 
-/* Leitura sysfs síncrona (rápida, sem spawn). -1 se indisponível. */
+
 static gint
 bright_read_sysfs (void)
 {
@@ -268,15 +238,14 @@ bright_read_sysfs (void)
   g_free (max_path);
   if (value < 0)
     {
-      /* Device sumiu/ilegível: limpa para re-pick na próxima vez. */
+
       g_free (bright_dev);
       bright_dev = NULL;
     }
   return value;
 }
 
-/* Primeiro output " connected" de um dump xrandr (para cache do setter).
- * Caller frees. */
+
 gchar *
 bright_extract_output (const gchar *dump)
 {
@@ -309,8 +278,8 @@ bright_apply_to_slider (QuickSettings *qs,
   if (g_atomic_int_get (&qs->dead) || qs->bright_scale == NULL)
     return;
   qs->updating = TRUE;
-  /* Se o sistema está abaixo do piso (ex: zerado por fora), mostra o
-   * piso: mover o slider já recupera para >= MIN. */
+
+
   gtk_range_set_value (GTK_RANGE (qs->bright_scale),
                        CLAMP (value, BRIGHTNESS_MIN, 100));
   gtk_widget_set_sensitive (qs->bright_scale, TRUE);
@@ -329,8 +298,6 @@ bright_disable_slider (QuickSettings *qs)
   qs->updating = FALSE;
 }
 
-/* Callbacks async (main loop, com ref do qs). Cada um consome a ref no fim
- * da cadeia; intermediários repassam a mesma ref sem unref extra. */
 
 static void
 bright_on_xrandr (const gchar *output,
@@ -360,7 +327,7 @@ bright_on_ctl2 (const gchar *output,
       return;
     }
   if (ok && output != NULL)
-    value = bright_parse_first_percent (output);
+    value = parse_first_percent (output);
   if (value >= 0)
     {
       bright_apply_to_slider (qs, value);
@@ -407,14 +374,14 @@ bright_on_ctl (const gchar *output,
       return;
     }
   if (ok && output != NULL)
-    value = bright_parse_first_percent (output);
+    value = parse_first_percent (output);
   if (value >= 0)
     {
       bright_apply_to_slider (qs, value);
       qs_unref (qs);
       return;
     }
-  /* Tenta sem -c (brightnessctl antigo sem flag -c), mesma ref. */
+
   run_command_async ("brightnessctl -m", bright_on_ctl2, qs);
 }
 
@@ -482,7 +449,7 @@ bright_on_xrandr (const gchar *output,
           if (qs_parse_double_checked (p + 11, &d))
             value = (gint) (d * 100.0 + 0.5);
         }
-      /* Aproveita o mesmo dump para aquecer o cache do setter. */
+
       if (bright_xout == NULL)
         bright_xout = bright_extract_output (output);
     }
@@ -493,9 +460,7 @@ bright_on_xrandr (const gchar *output,
   qs_unref (qs);
 }
 
-/* Setter rápido (sem spawn síncrono): usa backend/device/output em cache e
- * só dispara spawn_command (async). Miss de output xrandr resolve via
- * async, nunca bloqueia o tick do slider. */
+
 typedef struct
 {
   QuickSettings *qs;
@@ -535,8 +500,7 @@ bright_set_output_done (const gchar *output,
   g_free (b);
 }
 
-/* Warmup do cache de output (miss sem qs): resolve via async, sem
- * bloquear o main loop. */
+
 static void
 bright_warmup_done (const gchar *output,
                     const gchar *errout,
@@ -585,9 +549,8 @@ set_brightness_percent (gint value)
       dev = bright_ensure_dev ();
       if (dev != NULL && bright_ctl_bin != NULL && bright_valid_dev (dev))
         {
-          /* Nomes de device são [A-Za-z0-9_+-]: sem quote, sem risco de
-           * parse do g_spawn_command_line_async. Caminho absoluto: o PATH
-           * do painel pode ser mínimo. */
+
+
           cmd = g_strdup_printf ("%s -d %s set %d%%",
                                  bright_ctl_bin, dev, value);
         }
@@ -621,8 +584,8 @@ set_brightness_percent (gint value)
           gchar *cmd = g_strdup_printf ("%d",
                                         (gint) (((gint64) value
                                                  * max_brightness) / 100));
-          /* Direct sysfs write needs root: only claim handled on
-           * success, otherwise fall through to xbacklight/xrandr. */
+
+
           if (g_file_set_contents (bright_path, cmd, -1, NULL))
             {
               g_free (cmd);
@@ -662,8 +625,8 @@ set_brightness_percent (gint value)
   bright_probe_tools ();
   if (bright_has_xrandr && dev == NULL)
     {
-      /* Sem backlight real (desktop): gamma é a única opção.
-       * Piso alto: 0.05 parece apagado e assusta. */
+
+
       gint vout = MAX (value, BRIGHTNESS_MIN_XRANDR);
 
       if (bright_xout != NULL && valid_monitor_shared (bright_xout))
@@ -678,8 +641,8 @@ set_brightness_percent (gint value)
         }
       else
         {
-          /* Miss de cache sem qs: resolve via async, sem bloquear o
-           * main loop. */
+
+
           run_command_async ("xrandr --query",
                              bright_warmup_done,
                              GINT_TO_POINTER (vout));
@@ -687,8 +650,7 @@ set_brightness_percent (gint value)
     }
 }
 
-/* Setter com qs (para o debounce poder resolver output via async com ref).
- * Caminho XRANDR com miss usa run_command_async com a ref do qs. */
+
 static void
 bright_set_for_qs (QuickSettings *qs,
                    gint           value)
@@ -782,7 +744,7 @@ bright_stop (void)
   bright_pending_val = -1;
 }
 
-/* Fachada estável (qs-display.h): refresh sem spawn síncrono na UI. */
+
 void
 display_refresh_brightness (QuickSettings *qs)
 {
@@ -795,7 +757,7 @@ display_refresh_brightness (QuickSettings *qs)
 
   if (be == BRIGHT_SYSFS)
     {
-      /* sysfs: só leitura de arquivos, rápido o bastante na UI. */
+
       value = bright_read_sysfs ();
       if (value >= 0)
         {
@@ -803,9 +765,8 @@ display_refresh_brightness (QuickSettings *qs)
         }
       else
         {
-          /* Falha uma vez: invalida e tenta o próximo backend sem
-           * recursão aberta (evita loop se o device reaparecer no
-           * re-pick mas seguir ilegível). */
+
+
           bright_invalidate_backend ();
           be = bright_probe_backend ();
           if (be == BRIGHT_SYSFS)
@@ -818,7 +779,7 @@ display_refresh_brightness (QuickSettings *qs)
   if (be == BRIGHT_CTL)
     {
       qs_ref (qs);
-      /* -m multi-linha quando há 2 devices; parser pega o primeiro %. */
+
       run_command_async ("brightnessctl -c backlight -m",
                          bright_on_ctl, qs);
       return;

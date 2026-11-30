@@ -1,8 +1,3 @@
-/* qs-audio-backend.c — Audio backend (pactl/wpctl/amixer) movido de qs-audio.c.
- * Movimento puro, zero lógica; UI permanece em qs-audio.c.
- * NOTA: plano citava "move_streams_to_target" — nome real verificado no
- * arquivo é pactl_move_streams. */
-
 #include "qs-audio-backend.h"
 #include "qs-util.h"
 
@@ -16,10 +11,6 @@ audio_dev_free (gpointer data)
   g_free (dev);
 }
 
-/* Volume backend: pactl > wpctl > amixer.
- * Backend detectado 1x e cacheado (nenhum command_exists/spawn na UI
- * depois da primeira chamada). Leitura roda em worker
- * (run_command_async / GThread); fill dos widgets sempre no idle/main. */
 
 static AudioBackend audio_cached_backend = AUDIO_NONE;
 static gboolean audio_backend_probed = FALSE;
@@ -42,8 +33,7 @@ audio_get_backend_cached (void)
   return audio_cached_backend;
 }
 
-/* Leitura do flag audio_have_amixer para a UI (audio_refresh_volume),
- * que permanece em qs-audio.c após o split. */
+
 gboolean
 audio_have_amixer_avail (void)
 {
@@ -51,54 +41,57 @@ audio_have_amixer_avail (void)
   return audio_have_amixer;
 }
 
-void
-set_volume_percent (gint value)
+static gchar *
+audio_build_volume_cmd (AudioBackend be,
+                        gboolean     have_amixer,
+                        gint         value,
+                        gboolean     is_source)
 {
-  gchar *cmd;
-
   value = CLAMP (value, 0, 150);
-  switch (audio_get_backend_cached ())
+  switch (be)
     {
     case AUDIO_PACTL:
-      cmd = g_strdup_printf ("pactl set-sink-volume @DEFAULT_SINK@ %d%%", value);
-      break;
+      if (is_source)
+        return g_strdup_printf ("pactl set-source-volume @DEFAULT_SOURCE@ %d%%", value);
+      return g_strdup_printf ("pactl set-sink-volume @DEFAULT_SINK@ %d%%", value);
     case AUDIO_WPCTL:
-      cmd = g_strdup_printf ("wpctl set-volume @DEFAULT_AUDIO_SINK@ %d%%", value);
-      break;
+      if (is_source)
+        return g_strdup_printf ("wpctl set-volume @DEFAULT_AUDIO_SOURCE@ %d%%", value);
+      return g_strdup_printf ("wpctl set-volume @DEFAULT_AUDIO_SINK@ %d%%", value);
     default:
-      if (!audio_have_amixer)
-        return;
-      cmd = g_strdup_printf ("amixer -q sset Master %d%%", CLAMP (value, 0, 100));
       break;
     }
+  if (!have_amixer)
+    return NULL;
+  if (is_source)
+    return g_strdup_printf ("amixer -q sset Capture %d%%", CLAMP (value, 0, 100));
+  return g_strdup_printf ("amixer -q sset Master %d%%", CLAMP (value, 0, 100));
+}
+
+static void
+audio_run_volume_cmd (gchar *cmd)
+{
+  if (cmd == NULL)
+    return;
   spawn_command (cmd);
   g_free (cmd);
 }
 
+void
+set_volume_percent (gint value)
+{
+  AudioBackend be = audio_get_backend_cached ();
+
+  audio_run_volume_cmd (audio_build_volume_cmd (be, audio_have_amixer, value, FALSE));
+}
 
 
 void
 set_source_volume_percent (gint value)
 {
-  gchar *cmd;
+  AudioBackend be = audio_get_backend_cached ();
 
-  value = CLAMP (value, 0, 150);
-  switch (audio_get_backend_cached ())
-    {
-    case AUDIO_PACTL:
-      cmd = g_strdup_printf ("pactl set-source-volume @DEFAULT_SOURCE@ %d%%", value);
-      break;
-    case AUDIO_WPCTL:
-      cmd = g_strdup_printf ("wpctl set-volume @DEFAULT_AUDIO_SOURCE@ %d%%", value);
-      break;
-    default:
-      if (!audio_have_amixer)
-        return;
-      cmd = g_strdup_printf ("amixer -q sset Capture %d%%", CLAMP (value, 0, 100));
-      break;
-    }
-  spawn_command (cmd);
-  g_free (cmd);
+  audio_run_volume_cmd (audio_build_volume_cmd (be, audio_have_amixer, value, TRUE));
 }
 
 const gchar *
@@ -114,11 +107,8 @@ volume_icon_for_level (gint percent)
     return "audio-volume-medium-symbolic";
   return "audio-volume-high-symbolic";
 }
-/* Audio device listing: pactl preferred, wpctl fallback.
- * Combo id = pactl name or wpctl number. */
 
-/* Maps pactl device name -> Description from "pactl list sinks/sources".
- * block_prefix is "Sink #" or "Source #". */
+
 GHashTable *
 parse_pactl_descriptions (const gchar *output,
                           const gchar *block_prefix)
@@ -154,7 +144,7 @@ parse_pactl_descriptions (const gchar *output,
   return map;
 }
 
-/* Set of source names that are monitors (not real microphones). */
+
 GHashTable *
 parse_pactl_monitor_sources (const gchar *output)
 {
@@ -341,8 +331,7 @@ list_sources (AudioBackend backend)
   return NULL;
 }
 
-/* Move active streams to target so the switch applies immediately
- * (set-default alone only affects new streams). pactl only. */
+
 void
 pactl_move_streams (const gchar *short_list_cmd,
                     const gchar *move_cmd,

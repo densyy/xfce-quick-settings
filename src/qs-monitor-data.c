@@ -1,12 +1,8 @@
-/* qs-monitor-data.c — snapshot xrandr DATA (movido de qs-monitor.c).
- * Movimento puro; UI permanece em qs-monitor.c. Nenhum GTK aqui. */
-
 #include "qs-monitor-data.h"
 
 #include <string.h>
 
-/* Valid output name ([A-Za-z0-9_.-], xrandr never emits anything else).
- * Rejected names are skipped at parse time and never applied. */
+
 gboolean
 valid_monitor_shared (const gchar *s)
 {
@@ -16,6 +12,20 @@ valid_monitor_shared (const gchar *s)
     return FALSE;
   for (p = s; *p != '\0'; p++)
     if (!g_ascii_isalnum (*p) && *p != '-' && *p != '_' && *p != '.')
+      return FALSE;
+  return TRUE;
+}
+
+static gboolean
+all_digits_in_range (const gchar *s,
+                     const gchar *end)
+{
+  const gchar *p;
+
+  if (s == NULL || end == NULL || s >= end)
+    return FALSE;
+  for (p = s; p < end; p++)
+    if (!g_ascii_isdigit (*p))
       return FALSE;
   return TRUE;
 }
@@ -31,9 +41,8 @@ valid_mode (const gchar *s)
   x = strchr (s, 'x');
   if (x == NULL || x == s || x[1] == '\0')
     return FALSE;
-  for (p = s; p < x; p++)
-    if (!g_ascii_isdigit (*p))
-      return FALSE;
+  if (!all_digits_in_range (s, x))
+    return FALSE;
   for (p = x + 1; *p != '\0'; p++)
     if (!g_ascii_isdigit (*p))
       return FALSE;
@@ -73,22 +82,32 @@ qs_display_snap_free (QsDisplaySnap *snap)
   g_free (snap);
 }
 
-/* Geometry token ("1920x1080+0+0") means the output drives pixels. */
+
+static gboolean
+token_has_geometry (const gchar *tok)
+{
+  if (tok == NULL || !g_ascii_isdigit (tok[0]))
+    return FALSE;
+  if (strchr (tok, 'x') == NULL)
+    return FALSE;
+  if (strchr (tok, '+') == NULL)
+    return FALSE;
+  return TRUE;
+}
+
 gboolean
 header_has_geometry (const gchar *header)
 {
-  gchar    **tok;
-  gint       t;
-  gboolean   active = FALSE;
+  gchar **tok;
+  gint t;
+  gboolean active = FALSE;
 
   if (header == NULL)
     return FALSE;
   tok = g_strsplit_set (header, " \t", -1);
   for (t = 0; tok[t] != NULL; t++)
     {
-      if (g_ascii_isdigit (tok[t][0])
-          && strchr (tok[t], 'x') != NULL
-          && strchr (tok[t], '+') != NULL)
+      if (token_has_geometry (tok[t]))
         {
           active = TRUE;
           break;
@@ -147,7 +166,7 @@ snap_add_header (QsDisplaySnap *snap,
   return m;
 }
 
-/* One g_strsplit pass builds monitors + modes + current + counters. */
+
 QsDisplaySnap *
 qs_display_snap_new (const gchar *output)
 {
