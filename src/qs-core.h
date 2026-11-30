@@ -5,7 +5,7 @@
 #include <libxfce4panel/libxfce4panel.h>
 
 
-#define QS_VERSION "2.0.3"
+#define QS_VERSION "2.0.4"
 
 
 typedef struct

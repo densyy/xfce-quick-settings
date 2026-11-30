@@ -13,6 +13,10 @@ gboolean command_exists (const gchar *name);
 
 gchar *run_command (const gchar *cmdline);
 void spawn_command (const gchar *cmdline);
+gboolean qs_run_sync_capture (const gchar *cmdline,
+                              gchar      **out,
+                              gchar      **errout,
+                              gint        *status_out);
 void run_command_async (const gchar *cmdline,
                         QsCmdDone    done,
                         gpointer     user_data);

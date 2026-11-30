@@ -552,13 +552,10 @@ wifi_connect_thread (gpointer data)
   WifiConnect *c = data;
   gchar       *cmd;
   gboolean     saved = wifi_saved_query_sync (c->ssid);
-  GError      *error = NULL;
 
   cmd = wifi_build_connect_cmd (c, saved);
-  c->ok = g_spawn_command_line_sync (cmd, &c->output, &c->errout,
-                                     NULL, &error);
-  if (error != NULL)
-    g_clear_error (&error);
+  c->ok = qs_run_sync_capture (cmd, &c->output, &c->errout,
+                               NULL);
   g_free (cmd);
   wifi_saved_invalidate ();
   g_idle_add (wifi_connect_idle, c);

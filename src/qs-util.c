@@ -1,6 +1,7 @@
 #include "qs-util.h"
 
 #include <gio/gio.h>
+#include <string.h>
 
 gboolean
 command_exists (const gchar *name)
@@ -41,6 +42,61 @@ spawn_command (const gchar *cmdline)
       g_warning ("spawn_command failed: %s: %s", cmdline, error->message);
       g_clear_error (&error);
     }
+}
+
+gboolean
+qs_run_sync_capture (const gchar *cmdline,
+                     gchar      **out,
+                     gchar      **errout,
+                     gint        *status_out)
+{
+  gchar    **argv = NULL;
+  gboolean   spawned = FALSE;
+  GError    *error = NULL;
+
+  if (cmdline == NULL || *cmdline == '\0')
+    return FALSE;
+  if (strstr (cmdline, "pkexec") != NULL && !command_exists ("pkexec"))
+    return FALSE;
+  if (!g_shell_parse_argv (cmdline, NULL, &argv, NULL))
+    return FALSE;
+  if (argv[0] == NULL || *argv[0] == '\0')
+    {
+      g_strfreev (argv);
+      return FALSE;
+    }
+  if (g_strcmp0 (argv[0], "pkexec") == 0)
+    {
+      g_strfreev (argv);
+      if (!command_exists ("pkexec"))
+        return FALSE;
+    }
+  else if (g_strcmp0 (argv[0], "sh") != 0
+           && strchr (argv[0], '/') == NULL
+           && !command_exists (argv[0]))
+    {
+      g_strfreev (argv);
+      return FALSE;
+    }
+  g_strfreev (argv);
+  spawned = g_spawn_command_line_sync (cmdline, out, errout,
+                                       status_out, &error);
+  if (error != NULL)
+    g_clear_error (&error);
+  if (!spawned)
+    {
+      if (out != NULL && *out != NULL)
+        {
+          g_free (*out);
+          *out = NULL;
+        }
+      if (errout != NULL && *errout != NULL)
+        {
+          g_free (*errout);
+          *errout = NULL;
+        }
+    }
+  return spawned;
 }
 
 

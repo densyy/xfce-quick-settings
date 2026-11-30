@@ -650,8 +650,8 @@ bt_trust_device (const gchar *mac)
   cmd = bt_build_trust_command (mac);
   if (cmd == NULL)
     return BT_TRUST_FAILED;
-  spawned = g_spawn_command_line_sync (cmd, &output, &errout,
-                                       &status, NULL);
+  spawned = qs_run_sync_capture (cmd, &output, &errout,
+                                 &status);
   g_free (cmd);
   if (!spawned)
     {
@@ -759,8 +759,8 @@ bt_rename_device (const gchar *mac,
   cmd = bt_build_rename_command (mac, alias);
   if (cmd == NULL)
     return BT_RENAME_FAILED;
-  spawned = g_spawn_command_line_sync (cmd, &output, &errout,
-                                       &status, NULL);
+  spawned = qs_run_sync_capture (cmd, &output, &errout,
+                                 &status);
   g_free (cmd);
   if (!spawned)
     {
@@ -826,8 +826,8 @@ bt_remove_device (const gchar *mac)
   cmd = bt_build_remove_command (mac);
   if (cmd == NULL)
     return BT_REMOVE_FAILED;
-  spawned = g_spawn_command_line_sync (cmd, &output, &errout,
-                                       &status, NULL);
+  spawned = qs_run_sync_capture (cmd, &output, &errout,
+                                 &status);
   g_free (cmd);
   if (!spawned)
     {
