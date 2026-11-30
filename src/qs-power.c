@@ -4,18 +4,12 @@
 
 #define POWER_INTERVAL_S 30
 
-/* Battery backend (upower async > sysfs sync).
- * upower ("upower -e" + "upower -i") roda via run_command_async (nunca
- * spawn sync na UI); sysfs é só leitura de arquivo, sync e barato.
- * Timer de 30s só existe com bateria presente (iniciado/parado nos
- * callbacks async). Async guarda qs_ref + checa qs->dead no idle. */
 
 #define POWER_DATA_LOADING "qs-power-loading"
 
 gboolean power_tick (gpointer data);
 
-/* First "upower -e" line mentioning a battery, or NULL (caller frees).
- * Puro (só parse): usado no callback async, sem spawn. */
+
 gchar *
 power_parse_battery_path (const gchar *output)
 {
@@ -39,7 +33,7 @@ power_parse_battery_path (const gchar *output)
   return path;
 }
 
-/* Parse de "upower -i" (puro, sem spawn). */
+
 gboolean
 power_parse_detail (const gchar *output,
                     gint        *percent,
@@ -108,8 +102,7 @@ power_parse_detail (const gchar *output,
   return TRUE;
 }
 
-/* Raiz sysfs. QS_POWER_SUPPLY_DIR permite aos testes isolar um diretório
- * temporário (sem tocar em /sys); ausente, usa o caminho real. */
+
 static const gchar *
 power_supply_root (void)
 {
@@ -118,7 +111,55 @@ power_supply_root (void)
   return (dir != NULL && *dir != '\0') ? dir : "/sys/class/power_supply";
 }
 
-/* Fallback without UPower: first power_supply entry with type==Battery. */
+
+static gboolean
+power_try_battery_entry (const gchar *root,
+                         const gchar *entry,
+                         gint        *percent,
+                         gchar      **state_out)
+{
+  gchar *type_path = g_build_filename (root, entry, "type", NULL);
+  gchar *type = NULL;
+  gboolean is_battery;
+  gchar *cap_path;
+  gchar *st_path;
+  gchar *cap = NULL;
+
+  if (!g_file_get_contents (type_path, &type, NULL, NULL))
+    {
+      g_free (type_path);
+      return FALSE;
+    }
+  is_battery = (g_strcmp0 (g_strstrip (type), "Battery") == 0);
+  g_free (type);
+  g_free (type_path);
+  if (!is_battery)
+    return FALSE;
+
+  cap_path = g_build_filename (root, entry, "capacity", NULL);
+  st_path = g_build_filename (root, entry, "status", NULL);
+  if (!g_file_get_contents (cap_path, &cap, NULL, NULL))
+    {
+      g_free (cap_path);
+      g_free (st_path);
+      return FALSE;
+    }
+  *percent = -1;
+  if (!qs_parse_int_checked (cap, percent))
+    {
+      g_free (cap);
+      g_free (cap_path);
+      g_free (st_path);
+      return FALSE;
+    }
+  g_free (cap);
+  if (g_file_get_contents (st_path, state_out, NULL, NULL))
+    g_strstrip (*state_out);
+  g_free (cap_path);
+  g_free (st_path);
+  return TRUE;
+}
+
 static gboolean
 get_battery_sysfs (gint   *percent,
                    gchar **state_out,
@@ -134,34 +175,8 @@ get_battery_sysfs (gint   *percent,
     return FALSE;
   while (!found && (entry = g_dir_read_name (dir)) != NULL)
     {
-      gchar *type_path = g_build_filename (root, entry, "type", NULL);
-      gchar *type = NULL;
-
-      if (g_file_get_contents (type_path, &type, NULL, NULL))
-        {
-          if (g_strcmp0 (g_strstrip (type), "Battery") == 0)
-            {
-              gchar *cap_path = g_build_filename (root, entry, "capacity",
-                                                  NULL);
-              gchar *st_path = g_build_filename (root, entry, "status", NULL);
-              gchar *cap = NULL;
-
-              if (g_file_get_contents (cap_path, &cap, NULL, NULL))
-                {
-                  *percent = -1;
-                  if (qs_parse_int_checked (cap, percent))
-                    found = TRUE;
-                  g_free (cap);
-                }
-              if (found
-                  && g_file_get_contents (st_path, state_out, NULL, NULL))
-                g_strstrip (*state_out);
-              g_free (cap_path);
-              g_free (st_path);
-            }
-          g_free (type);
-        }
-      g_free (type_path);
+      if (power_try_battery_entry (root, entry, percent, state_out))
+        found = TRUE;
     }
   g_dir_close (dir);
   return found;
@@ -331,8 +346,8 @@ power_upower_list_done (const gchar *output,
       qs_unref (qs);
       return;
     }
-  /* Segunda etapa encadeada com o mesmo guard: loading segue ligado
-   * até o detail_done; transfere a ref (nova ref p/ o 2º async). */
+
+
   {
     gchar *quoted = g_shell_quote (path);
     gchar *cmd = g_strdup_printf ("upower -i %s", quoted);
@@ -346,8 +361,7 @@ power_upower_list_done (const gchar *output,
   qs_unref (qs);
 }
 
-/* Refresh icon + label; upower via async (sem spawn na UI), sysfs sync
- * (só arquivo, barato). Timer só com bateria (ver callbacks). */
+
 void
 power_refresh (QuickSettings *qs)
 {
@@ -392,7 +406,7 @@ power_tick (gpointer data)
       qs->power_timer = 0;
       return G_SOURCE_REMOVE;
     }
-  /* Async: o callback para o timer se a bateria sumir. Aqui só rearma. */
+
   power_refresh (qs);
   return G_SOURCE_CONTINUE;
 }
@@ -410,8 +424,8 @@ power_stop (QuickSettings *qs)
 void
 power_start (QuickSettings *qs)
 {
-  /* upower é async: o timer nasce no callback só com bateria presente.
-   * sysfs é sync: decide já. */
+
+
   if (!command_exists ("upower"))
     {
       power_refresh (qs);

@@ -95,10 +95,10 @@ bt_cache_update (const gchar *mac,
     }
 }
 
-/* Per-MAC single-flight with 30 s expiry (main loop only). */
+
 #define BT_BUSY_TIMEOUT_SECS 30
 
-static GHashTable *bt_busy = NULL; /* mac -> gint64* expiry (monotonic) */
+static GHashTable *bt_busy = NULL;
 
 static void
 bt_busy_ensure (void)
@@ -473,7 +473,7 @@ typedef struct
 {
   QuickSettings *qs;
   GList         *devs;
-  gchar         *controller; /* owned, transfer to qs */
+  gchar         *controller;
   gboolean       powered;
 } BtResult;
 
@@ -594,7 +594,7 @@ on_bt_scan_clicked (GtkButton *button,
   gtk_widget_set_sensitive (qs->bt_scan, FALSE);
   gtk_button_set_label (GTK_BUTTON (qs->bt_scan), "Scanning…");
   gtk_label_set_text (GTK_LABEL (qs->bt_status), "Scanning for devices…");
-  /* Discovery stops by itself when bluetoothctl exits after the timeout. */
+
   qs_ref (qs);
   run_command_async ("bluetoothctl --timeout 6 scan on", bt_scan_done, qs);
 }
@@ -648,21 +648,21 @@ typedef struct
   QuickSettings *qs;
   gchar         *mac;
   gchar         *name;
-  gchar        **verbs; /* remaining verbs, NULL-terminated (owned) */
+  gchar        **verbs;
   gint           idx;
   gboolean       disconnecting;
-  gboolean       expected_connected; /* Connected value the link waits for */
-  gboolean       initial_connected; /* Connected from the toggle decision info */
-  gboolean       initial_paired; /* Paired from the toggle decision info */
-  gboolean       initial_trusted; /* Trusted from the toggle decision info */
-  BtSignalWatch *watch; /* GDBus subscription, NULL when inactive */
-  guint fallback_src; /* pending fallback timeout (0 when none) */
-  gint fallback_reads; /* leituras `info` de fallback ja disparadas (TASK-002) */
-  gchar *verb_error; /* error detail of the first failed verb (owned) */
-  QsBtAgent *agent; /* Agent1 do alvo, registrado no inicio do verbo (TASK-007) */
-  gint pending; /* outstanding async commands (verbs + confirm read) */
-  gboolean       finished; /* completion done, draining pending callbacks */
-  gboolean       cancelled; /* set by bt_cancel_all() / destroy path */
+  gboolean       expected_connected;
+  gboolean       initial_connected;
+  gboolean       initial_paired;
+  gboolean       initial_trusted;
+  BtSignalWatch *watch;
+  guint fallback_src;
+  gint fallback_reads;
+  gchar *verb_error;
+  QsBtAgent *agent;
+  gint pending;
+  gboolean       finished;
+  gboolean       cancelled;
 } BtLink;
 
 static GList *bt_active_links = NULL;
@@ -684,12 +684,7 @@ bt_link_untrack (BtLink *l)
 
 #define BT_SIGNAL_FALLBACK_TIMEOUT_SECS 2
 
-/* Fallback do link (TASK-002, RF-002): ate 3 leituras `info` espacadas
- * de 2 s (total cerca de 6 s, paridade com o verify antigo). Cada
- * leitura e um `bluetoothctl --timeout 1 info MAC` via run_command_async;
- * a conclusao sai na leitura que casa com o Connected esperado. O
- * primeiro evento com match cancela o agendamento pendente e nenhuma
- * leitura extra ocorre apos o evento (precedencia do evento). */
+
 #define BT_FALLBACK_MAX_READS 3
 
 static guint
@@ -724,10 +719,7 @@ bt_link_unsubscribe (BtLink *l)
     }
 }
 
-/* Rotulo de progresso do verbo em curso (TASK-003, RF-003). O link
- * conecta com pair, trust e connect nessa ordem; o rotulo reflete o
- * verbo atual para a falha manter o progresso visivel ate o evento
- * ou o fallback fechar o link. */
+
 static const gchar *
 bt_link_verb_label (BtLink *l)
 {
@@ -756,10 +748,7 @@ bt_link_show_verb (BtLink *l)
                       bt_link_verb_label (l));
 }
 
-/* Agent1 restrito ao alvo (TASK-007, RF-005): registrado sob demanda no
- * inicio do verbo com o object path derivado do MAC do link e liberado
- * ao fechar o link. Falha de registro (sem barramento do sistema nos
- * testes) nao aborta o link: os verbos seguem sem agente. */
+
 static void
 bt_link_register_agent (BtLink *l)
 {
@@ -824,7 +813,7 @@ bt_link_try_free (BtLink *l)
     bt_link_free (l);
 }
 
-/* Marks the link complete without touching widgets (cancel/dead path). */
+
 static void
 bt_link_drop (BtLink *l)
 {
@@ -842,7 +831,7 @@ bt_link_drop (BtLink *l)
   bt_link_try_free (l);
 }
 
-/* Cancels pending links; next callbacks drop without touching widgets. */
+
 void
 bt_cancel_all (void)
 {
@@ -862,7 +851,7 @@ bt_cancel_all (void)
   bt_page_unsubscribe ();
 }
 
-/* First non-empty line of output/errout for status details (owned/NULL). */
+
 static gchar *
 bt_first_detail (const gchar *output,
                  const gchar *errout)
@@ -888,8 +877,7 @@ bt_first_detail (const gchar *output,
   return copy;
 }
 
-/* Paired/trusted flags for a link success. A connected device is paired
- * by definition; otherwise the cached values are preserved. */
+
 static void
 bt_link_cached_flags (const gchar *mac,
                       gboolean       connected,
@@ -989,12 +977,7 @@ static void bt_fallback_info_done (const gchar *output,
                                    gboolean     ok,
                                    gpointer     user_data);
 
-/* Arma o fallback apos o ultimo verbo (TASK-002, RF-002): ate
- * BT_FALLBACK_MAX_READS leituras `info` espacadas de
- * bt_signal_timeout_secs() (default 2 s, total cerca de 6 s). O
- * primeiro evento com match cancela o agendamento pendente em
- * bt_link_succeed; sem evento, a conclusao sai na leitura que casar
- * com o Connected esperado. */
+
 static void
 bt_link_arm_fallback (BtLink *l)
 {
@@ -1006,9 +989,7 @@ bt_link_arm_fallback (BtLink *l)
                                            bt_signal_fallback_timeout, l);
 }
 
-/* Dispara uma leitura `info` de fallback. O contador sobe aqui para o
- * limite valer mesmo com leituras em voo; a decisao de reagendar ou
- * fechar mora em bt_fallback_info_done. */
+
 static gboolean
 bt_signal_fallback_timeout (gpointer data)
 {
@@ -1037,8 +1018,7 @@ bt_signal_fallback_timeout (gpointer data)
   return G_SOURCE_REMOVE;
 }
 
-/* GDBus event handler: only a value matching the expected Connected
- * state closes the link. Opposite or foreign events are ignored. */
+
 static void
 bt_signal_connected_changed (const gchar *object_path,
                              GVariant    *changed_properties,
@@ -1075,9 +1055,7 @@ bt_signal_connected_changed (const gchar *object_path,
     }
 }
 
-/* Subscribes before the first verb spawn and checks the current value.
- * When the current value already matches the expected one, the link
- * completes without spawning any link verb. */
+
 static gboolean
 bt_link_ensure_signal (BtLink *l)
 {
@@ -1126,9 +1104,8 @@ bt_fallback_info_done (const gchar *output,
       bt_link_succeed (l, paired, trusted, connected);
       return;
     }
-  /* Sem evento: reagenda ate BT_FALLBACK_MAX_READS leituras para
-   * tolerar flake de uma leitura sem disputar escrita com o watch;
-   * a falha final carrega o detalhe do verbo. */
+
+
   if (l->fallback_reads < BT_FALLBACK_MAX_READS)
     {
       bt_link_arm_fallback (l);
@@ -1173,8 +1150,8 @@ bt_link_done (const gchar *output,
     verb = l->disconnecting ? "disconnect" : "connect";
   if (!ok || bt_output_is_error (output, errout))
     {
-      /* A failed verb may still connect in the background: keep the
-       * subscription until the event or the fallback. */
+
+
       if (l->verb_error == NULL)
         l->verb_error = bt_first_detail (output, errout);
       if (l->verbs != NULL)
@@ -1200,7 +1177,7 @@ bt_link_run_next (BtLink *l)
     }
   if (l->verbs == NULL || l->verbs[l->idx] == NULL)
     {
-      /* All verbs done: the event or the fallback closes the link. */
+
       bt_link_arm_fallback (l);
       return;
     }
@@ -1221,7 +1198,7 @@ bt_link_run_next (BtLink *l)
   g_free (cmd);
 }
 
-/* Connected devices disconnect; others connect (skipping pair/trust when done). */
+
 static void
 bt_toggle_info_done (const gchar *output,
                      const gchar *errout,
@@ -1274,11 +1251,7 @@ bt_toggle_info_done (const gchar *output,
     }
 }
 
-/* Supressao de toggle para o menu de contexto (TASK-007): o clique
- * com o botao direito pode selecionar a row antes do menu abrir; o
- * guarda de uma vez so consome esse toggle espurio sem spawn. O
- * timeout libera o guarda quando nenhuma selecao ocorre (row ja
- * selecionada); o menu tambem libera ao desativar. */
+
 static gboolean bt_suppress_toggle = FALSE;
 static guint bt_suppress_src = 0;
 
@@ -1320,9 +1293,6 @@ bt_suppress_on_menu (GtkWidget *menu,
   bt_suppress_consume ();
 }
 
-/* Trust standalone por row (TASK-007, RF-006): executa o verbo trust em
- * thread (sem travar a UI) e recarrega via `info` para confirmar o
- * Trusted yes persistido antes de atualizar cache, row e status. */
 
 typedef struct
 {
@@ -1347,6 +1317,52 @@ bt_trust_op_free (BtTrustOp *op)
   g_free (op);
 }
 
+static void
+bt_trust_idle_success (BtTrustOp *op,
+                       QuickSettings *qs)
+{
+  GtkWidget *row;
+  gchar *msg;
+
+  if (op->have_info)
+    {
+      bt_cache_update (op->mac, op->paired, op->trusted,
+                       op->connected, TRUE);
+      row = bt_find_row (qs, op->mac);
+      if (row != NULL)
+        {
+          g_object_set_data (G_OBJECT (row), "qs-trusted",
+                             GINT_TO_POINTER (op->trusted));
+          bt_update_row (qs, op->mac, op->connected, op->paired);
+        }
+    }
+  msg = g_strdup_printf ("Trusted %s.", op->name);
+  if (qs->bt_status != NULL && GTK_IS_LABEL (qs->bt_status))
+    gtk_label_set_text (GTK_LABEL (qs->bt_status), msg);
+  g_free (msg);
+}
+
+static void
+bt_trust_idle_failure (BtTrustOp *op,
+                       QuickSettings *qs)
+{
+  const gchar *why = NULL;
+  gchar *msg;
+
+  if (op->status == BT_TRUST_AUTH_FAILED)
+    why = "authentication failed";
+  else if (op->status == BT_TRUST_NO_AGENT)
+    why = "no agent available";
+  if (why != NULL)
+    msg = g_strdup_printf ("Failed to trust %s: %s.", op->name,
+                           why);
+  else
+    msg = g_strdup_printf ("Failed to trust %s.", op->name);
+  if (qs->bt_status != NULL && GTK_IS_LABEL (qs->bt_status))
+    gtk_label_set_text (GTK_LABEL (qs->bt_status), msg);
+  g_free (msg);
+}
+
 static gboolean
 bt_trust_idle (gpointer data)
 {
@@ -1357,45 +1373,9 @@ bt_trust_idle (gpointer data)
   if (!g_atomic_int_get (&qs->dead))
     {
       if (op->status == BT_TRUST_OK)
-        {
-          GtkWidget *row;
-          gchar *msg;
-
-          if (op->have_info)
-            {
-              bt_cache_update (op->mac, op->paired, op->trusted,
-                               op->connected, TRUE);
-              row = bt_find_row (qs, op->mac);
-              if (row != NULL)
-                {
-                  g_object_set_data (G_OBJECT (row), "qs-trusted",
-                                     GINT_TO_POINTER (op->trusted));
-                  bt_update_row (qs, op->mac, op->connected, op->paired);
-                }
-            }
-          msg = g_strdup_printf ("Trusted %s.", op->name);
-          if (qs->bt_status != NULL && GTK_IS_LABEL (qs->bt_status))
-            gtk_label_set_text (GTK_LABEL (qs->bt_status), msg);
-          g_free (msg);
-        }
+        bt_trust_idle_success (op, qs);
       else
-        {
-          const gchar *why = NULL;
-          gchar *msg;
-
-          if (op->status == BT_TRUST_AUTH_FAILED)
-            why = "authentication failed";
-          else if (op->status == BT_TRUST_NO_AGENT)
-            why = "no agent available";
-          if (why != NULL)
-            msg = g_strdup_printf ("Failed to trust %s: %s.", op->name,
-                                   why);
-          else
-            msg = g_strdup_printf ("Failed to trust %s.", op->name);
-          if (qs->bt_status != NULL && GTK_IS_LABEL (qs->bt_status))
-            gtk_label_set_text (GTK_LABEL (qs->bt_status), msg);
-          g_free (msg);
-        }
+        bt_trust_idle_failure (op, qs);
     }
   copy = (op->mac != NULL) ? g_strdup (op->mac) : NULL;
   bt_clear_busy_mac (copy);
@@ -1499,10 +1479,6 @@ bt_trust_row (QuickSettings *qs,
     }
 }
 
-/* Rename por row (TASK-007, RF-007, D-022): dialogo coleta o alias e
- * bt_rename_apply executa o primario D-Bus Set Alias com fallback
- * bluetoothctl select mais set-alias (via bt_rename_device) em
- * thread, repintando a row com o novo nome ao concluir. */
 
 typedef struct
 {
@@ -1810,11 +1786,6 @@ bt_rename_row (QuickSettings *qs,
   g_free (alias);
 }
 
-/* Remove por row (D-018, RF-001/RF-005): dialogo de confirmacao e
- * bt_remove_apply executa `bluetoothctl --timeout 5 remove` em thread
- * (sem travar a UI) com releitura de `info` para decidir entre
- * deletar (dispositivo sumiu) ou atualizar a row, limpando bt_sub
- * quando o removido era o conectado. */
 
 typedef struct
 {
@@ -2110,12 +2081,6 @@ bt_remove_row (QuickSettings *qs,
   bt_remove_apply (qs, mac);
 }
 
-/* Menu de contexto da row (TASK-007, D-018): botao direito sobre a
- * row abre Trust, Rename e Remove sem disparar o toggle de clique
- * simples. Em producao o GtkMenuShell nao emite "activate" nesse fluxo
- * (press e release chegam, mas SELECTED fica (none)); por isso a acao
- * dispara no release do botao 1 com trava anti-duplo por item
- * (bt_menu_claim em qs-bt-backend, coberta por teste). */
 
 static void
 bt_on_menu_trust (GtkMenuItem *item,
@@ -2186,8 +2151,7 @@ bt_on_menu_remove (GtkMenuItem *item,
   bt_remove_row (qs, row);
 }
 
-/* Disparo por release (ver nota em bt_menu_claim): reutiliza os
- * handlers de activate para a mesma acao exatamente uma vez. */
+
 static gboolean
 bt_menu_item_release (GtkWidget      *widget,
                       GdkEventButton *event,
@@ -2294,8 +2258,8 @@ bt_toggle_device (QuickSettings *qs,
       bt_suppress_consume ();
       return;
     }
-  /* TASK-004, RF-004: clique engolido por busy ou filling mostra
-   * feedback em ate 200 ms sem travar e sem spawn. */
+
+
   if (bt_filling)
     {
       if (qs->bt_status != NULL && GTK_IS_LABEL (qs->bt_status))
@@ -2362,19 +2326,11 @@ on_bt_row_selected (GtkListBox    *box,
                     gpointer       user_data)
 {
   (void) box;
-  /* Single click starts the toggle; a second activation on a connected
-   * device therefore disconnects. Guarded by bt_filling/per-MAC busy. */
+
+
   bt_toggle_device ((QuickSettings *) user_data, row);
 }
 
-/* Page watch: persistent PropertiesChanged subscription for the BT page
- * lifetime. Subscribed once in bt_show_page when bt_page_watch is NULL
- * via bt_signal_subscribe_fn; released in bt_cancel_all and
- * bt_free_caches (both reached via net_cleanup). The handler matches
- * the event to a device by dev_MAC suffix plus Connected value via
- * bt_signal_event_matches, refreshes bt_cache and repaints the row
- * without Scan. Guards keep qs dead, missing adapter and destroyed
- * widgets crash-free. */
 
 static gchar *
 bt_page_mac_from_path (const gchar *object_path)
@@ -2515,7 +2471,6 @@ bt_page_ensure_watch (QuickSettings *qs)
     g_error_free (error);
 }
 
-/* Module-public (called by the qs-net facade). */
 
 void
 bt_show_page (QuickSettings *qs)
@@ -2534,7 +2489,7 @@ bt_show_page (QuickSettings *qs)
     return;
   if (bt_cache_valid ())
     {
-      /* Reuse the in-memory cache; only Scan fetches new devices. */
+
       g_free (qs->bt_controller);
       qs->bt_controller = g_strdup (bt_cache_controller);
       qs->bt_on = (qs->bt_controller != NULL && bt_cache_powered);
@@ -2554,8 +2509,8 @@ bt_show_page (QuickSettings *qs)
 void
 bt_update_tile_cached (QuickSettings *qs)
 {
-  /* Never spawns: shows the last known state (see qs-net facade note).
-   * The async probe corrects it moments after popup open. */
+
+
   set_tile_active (qs->bt_tile, qs->bt_on);
   gtk_widget_set_sensitive (qs->bt_tile, command_exists ("bluetoothctl"));
 }
@@ -2563,7 +2518,7 @@ bt_update_tile_cached (QuickSettings *qs)
 typedef struct
 {
   QuickSettings *qs;
-  gchar         *controller; /* owned MAC or NULL */
+  gchar         *controller;
   gchar         *connected_name;
   gboolean       powered;
 } BtTileProbe;
@@ -2575,8 +2530,8 @@ bt_tile_probe_idle (gpointer data)
   QuickSettings *qs = p->qs;
 
   qs->bt_tile_probe = FALSE;
-  /* A full page load owns the widgets while it runs; it updates the
-   * tile itself when done. */
+
+
   if (!g_atomic_int_get (&qs->dead) && !qs->scanning_bt)
     {
       g_free (qs->bt_controller);
@@ -2696,7 +2651,7 @@ bt_build_page (GtkWidget     *stack,
                     G_CALLBACK (on_bt_row_activated), qs);
   g_signal_connect (qs->bt_list, "row-selected",
                     G_CALLBACK (on_bt_row_selected), qs);
-  /* Menu Trust/Rename por row (TASK-007): botao direito sem toggle. */
+
   g_signal_connect (qs->bt_list, "button-press-event",
                     G_CALLBACK (bt_list_button_press), qs);
 }
