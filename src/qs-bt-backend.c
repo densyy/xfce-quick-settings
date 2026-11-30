@@ -14,7 +14,7 @@ bt_device_free (gpointer data)
   g_free (dev);
 }
 
-/* Controller MAC or NULL (caller frees). Uses --timeout to avoid hangs. */
+
 gchar *
 bt_get_controller (void)
 {
@@ -78,7 +78,7 @@ bt_set_powered (gboolean on)
   g_free (cmd);
 }
 
-/* Fills paired/trusted/connected flags via "info MAC". WORKER ONLY. */
+
 void
 bt_fill_flags (BtDevice *dev)
 {
@@ -99,10 +99,7 @@ bt_fill_flags (BtDevice *dev)
   g_free (cmd);
 }
 
-/* --- Bluetooth output classification ---
- * bluetoothctl exits 0 even on logical failures, so the text is parsed.
- * "Connection successful"/"AlreadyExists" count as success even when
- * wrapped in a "Failed to ..." line (pair on an already-paired device). */
+
 gboolean
 bt_str_contains_ci (const gchar *haystack,
                     const gchar *needle)
@@ -152,11 +149,7 @@ typedef enum
   BT_FLAG_CONNECTED
 } BtFlagKind;
 
-/* Display-only separator for MAC-like names (never a spawn gate).
- * Any single non-alphanumeric byte counts as a separator, so a name
- * shaped like a MAC with ':', '-', ';', '_', '.', '|' or any other
- * symbol is hidden from the device list. Linear scan, no regex
- * engine and no backtracking. */
+
 static gboolean
 display_sep_is_symbol (gchar c)
 {
@@ -184,10 +177,7 @@ canon_hex12 (const gchar *s,
   return TRUE;
 }
 
-/* Display-only check: TRUE when the device name is the same MAC as
- * the address, ignoring any single-symbol separators or no
- * separators at all. Never used to validate spawn input; the spawn
- * gate stays strict in bt_mac_is_valid below. */
+
 static gboolean
 name_is_mac_alias (const gchar *name,
                    const gchar *mac)
@@ -202,11 +192,7 @@ name_is_mac_alias (const gchar *name,
   return g_ascii_strcasecmp (canon_name, canon_mac) == 0;
 }
 
-/* Parses one `bluetoothctl devices` line. On success stores stripped
- * MAC and name copies in `out_mac`/`out_name` (caller frees both)
- * and returns TRUE. Returns FALSE for lines without a usable name:
- * missing parts, empty name, name equal to MAC (case-insensitive)
- * or "Unknown"/"(unknown)" placeholders (case-insensitive). */
+
 static gboolean
 bt_parse_device_line (const gchar  *line,
                       gchar       **out_mac,
@@ -299,9 +285,7 @@ apply_device_flag (BtDevice *dev, BtFlagKind flag)
     }
 }
 
-/* Applies one filtered listing (`devices Paired|Trusted|Connected`) to `devs`,
- * creating entries that are not yet present and setting the matching flag.
- * This avoids per-device `info` calls, which dominate the load latency. */
+
 static void
 bt_apply_filtered_devices (GList    **devs,
                           const gchar *filter,
@@ -358,7 +342,7 @@ list_bt_devices (void)
   GList  *devs = NULL;
   gint    i;
 
-  /* Base list of (recently) known devices, without per-device `info`. */
+
   output = run_command ("bluetoothctl --timeout 1 devices");
   if (output != NULL)
     {
@@ -382,7 +366,7 @@ list_bt_devices (void)
       g_free (output);
     }
 
-  /* Flags come from filtered listings; much cheaper than `info MAC`. */
+
   bt_apply_filtered_devices (&devs, "Paired", BT_FLAG_PAIRED);
   bt_apply_filtered_devices (&devs, "Trusted", BT_FLAG_TRUSTED);
   bt_apply_filtered_devices (&devs, "Connected", BT_FLAG_CONNECTED);
@@ -462,11 +446,7 @@ connected_from_changed (GVariant *changed,
   return TRUE;
 }
 
-/* Matches the received object path suffix against the link MAC and
- * extracts Connected from the changed-properties dictionary. The
- * adapter prefix (hci0, hci1, ...) is ignored because only the text
- * after the last slash is compared. Comparison is case-insensitive
- * and colons in the MAC compare equal to underscores in the path. */
+
 BtSignalMatch
 bt_signal_event_matches (const gchar *object_path,
                          const gchar *mac,
@@ -491,17 +471,7 @@ bt_signal_event_matches (const gchar *object_path,
   return BT_SIGNAL_CONNECTED_FALSE;
 }
 
-/* --- Trust standalone (RF-006) and rename (RF-007) ---
- * Helpers never touch GTK. MAC and alias are validated and
- * shell-quoted; outputs are classified with bt_str_contains_ci so
- * AlreadyExists counts as success and auth/agent failures keep
- * their own codes for UI feedback. */
 
-/* Spawn gate (anti-injection): strict AA:BB:CC:DD:EE:FF only.
- * Never widen this for display purposes; MAC-like display names
- * with other separators are filtered by name_is_mac_alias above
- * and never reach a spawn. Every bluetoothctl spawn below goes
- * through this allowlist plus g_shell_quote. */
 gboolean
 bt_mac_is_valid (const gchar *mac)
 {
@@ -804,9 +774,6 @@ bt_rename_device (const gchar *mac,
   return fallback;
 }
 
-/* --- Remove standalone (D-018): build, classify and sync without
- * GTK and without D-Bus fallback. Removal disconnects as a side
- * effect, so no explicit disconnect precedes the verb. */
 
 gchar *
 bt_build_remove_command (const gchar *mac)

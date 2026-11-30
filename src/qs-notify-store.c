@@ -1,5 +1,3 @@
-/* qs-notify-store.c: notification history store (sqlite). */
-
 #include "qs-notify-store.h"
 
 #include <sqlite3.h>
@@ -7,7 +5,7 @@
 
 static sqlite3 *notify_db_open_ro (gchar **path_out);
 
-/* COUNT + MAX(timestamp) in 1 query (fast tile, no 30-row parse). */
+
 gboolean
 notify_db_signature (gint   *count_out,
                      gint64 *max_out)
@@ -48,7 +46,7 @@ notice_free (gpointer data)
   g_free (n);
 }
 
-/* Path to the xfce4-notifyd history database (may not exist). */
+
 gchar *
 notify_db_path (void)
 {
@@ -56,7 +54,7 @@ notify_db_path (void)
                            "notifyd", "log.sqlite", NULL);
 }
 
-/* Opens the history database read-only; NULL when missing/unreadable. */
+
 static sqlite3 *
 notify_db_open_ro (gchar **path_out)
 {
@@ -83,8 +81,7 @@ notify_db_open_ro (gchar **path_out)
   return db;
 }
 
-/* Flattens newlines: the list splits rows on '\n', so embedded
- * newlines would corrupt parsing. */
+
 gchar *
 flat_text (const unsigned char *src)
 {
@@ -97,7 +94,7 @@ flat_text (const unsigned char *src)
   return s;
 }
 
-/* Newest first, or NULL when the log is missing/unreadable. */
+
 GList *
 list_notices (void)
 {
@@ -124,8 +121,8 @@ list_notices (void)
       n->app = flat_text (sqlite3_column_text (stmt, 0));
       n->summary = flat_text (sqlite3_column_text (stmt, 1));
       n->body = flat_text (sqlite3_column_text (stmt, 2));
-      /* xfce4-notifyd stores microseconds since epoch (see
-       * xfce-notify-log.c: unix * 1e6 + usec), not seconds. */
+
+
       n->timestamp = sqlite3_column_int64 (stmt, 3);
       notices = g_list_append (notices, n);
     }
@@ -134,10 +131,7 @@ list_notices (void)
   return notices;
 }
 
-/* "14:32" for today, "09/10 14:32" otherwise.
- * xfce4-notifyd stores microseconds; old DBs may store seconds.
- * Heuristic: values below 4102444800 (2100-01-01 em segundos)
- * são tratados como segundos. */
+
 gchar *
 notice_time (gint64 timestamp_usec)
 {

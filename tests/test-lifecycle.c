@@ -1,9 +1,3 @@
-/* Testes de lifecycle: timers, stops, teardown e UI mínima offscreen.
- *
- * Precisam de display (há :0 real); widgets nunca são mostrados.
- * Sem display os casos dão skip. O PATH é prefixado com tests/fakebin
- * para os fluxos async (upower).
- */
 #include <glib.h>
 #include <glib/gstdio.h>
 #include <gtk/gtk.h>
@@ -47,7 +41,7 @@ need_display (void)
   return TRUE;
 }
 
-/* sysmon: click no tile liga o timer; stop desliga e é idempotente. */
+
 static void
 test_sysmon_click_stop (void)
 {
@@ -78,7 +72,7 @@ test_sysmon_click_stop (void)
   qs_unref (qs);
 }
 
-/* power: fluxo upower completo (fakebin) — 42%, ícone good, timer ligado. */
+
 static void
 test_power_upower_flow (void)
 {
@@ -119,7 +113,7 @@ test_power_upower_flow (void)
   qs_unref (qs);
 }
 
-/* bright_stop e qs_cache_stop são idempotentes e NULL-safe. */
+
 static void
 test_stops (void)
 {
@@ -133,7 +127,7 @@ test_stops (void)
   qs_unref (qs);
 }
 
-/* Cria um banco de notificações com nrows linhas (timestamps recentes). */
+
 static void
 make_db (gint nrows)
 {
@@ -167,7 +161,7 @@ make_db (gint nrows)
   g_free (path);
 }
 
-/* notify async: worker lê o DB e o tile mostra a contagem. */
+
 static void
 test_notify_async_tile (void)
 {
@@ -193,7 +187,7 @@ test_notify_async_tile (void)
   qs_unref (qs);
 }
 
-/* notify_update_tile: no-op seguro no primeiro run. */
+
 static void
 test_notify_update_no_crash (void)
 {
@@ -208,7 +202,7 @@ test_notify_update_no_crash (void)
   qs_unref (qs);
 }
 
-/* qs_ref/qs_unref balanceado libera sem crash. */
+
 static void
 test_ref_unref (void)
 {
@@ -230,11 +224,11 @@ main (int argc, char **argv)
   g_test_init (&argc, &argv, NULL);
   tmp_root = g_dir_make_tmp ("qs-test-lifecycle-XXXXXX", NULL);
   g_assert_nonnull (tmp_root);
-  /* Setar XDG ANTES de gtk_init_check: o GLib cacheia os dirs do usuário. */
+
   g_setenv ("XDG_CACHE_HOME", tmp_root, TRUE);
   have_display = gtk_init_check (NULL, NULL);
 
-  /* upower falso na frente do PATH (prefix, não substitui). */
+
   cwd = g_get_current_dir ();
   fakebin = g_build_filename (cwd, "tests", "fakebin", NULL);
   {

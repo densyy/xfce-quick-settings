@@ -1,9 +1,3 @@
-/* Micro-benchmarks com teto (gates de performance).
- *
- * Cada caso mede o tempo de uma operação quente e falha se exceder o
- * teto (generoso p/ máquina carregada; detecta regressões de ordem de
- * grandeza, não ruído). Tempos impressos via g_test_message.
- */
 #include <glib.h>
 #include <glib/gstdio.h>
 #include <string.h>

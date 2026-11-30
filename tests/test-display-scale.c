@@ -1,19 +1,3 @@
-/* test-display-scale.c — regressão D-004 (escala invertida, qs-monitor.c) +
- * D-010 (escala persiste por monitor via state.ini: grupo `display`,
- * chave `scale_<output>`; restore em fill_scale_combo + reaplicação xrandr).
- *
- * Prova que on_scale_changed envia o inverso do fator XFCE via
- * xrandr --scale IxI (I = 1 / fator): 1.25 -> 0.8x0.8 e 1 -> 1x1, com a
- * tabela fixa completa (1.5 -> 0.667, 1.75 -> 0.571, 2 -> 0.5).
- *
- * D-010 acrescenta salva->restaura (inclui sair/voltar de tela via
- * mon_combo e fallback "1" para valor inválido) com cache isolado.
- *
- * PATH é restrito a um diretório temporário com o xrandr falso
- * (tests/fakebin-xrandr); nenhum xrandr real é executado e o
- * QS_FAKE_LOG prova os argv chamados. Precisa de display (widgets reais
- * nunca mapeados): pula sem display.
- */
 #include <glib.h>
 #include <glib/gstdio.h>
 #include <gtk/gtk.h>
@@ -211,8 +195,7 @@ wait_label (GtkWidget   *label,
   return g_strcmp0 (gtk_label_get_text (GTK_LABEL (label)), needle) == 0;
 }
 
-/* D-010: o GLib cacheia o user cache dir no primeiro uso; o ini isolado
- * de cada teste vive em <tmp_root>/xfce4/quick-settings/state.ini. */
+
 static gchar *
 ini_path (void)
 {
@@ -258,9 +241,7 @@ wait_ini_value (const gchar *key,
   return FALSE;
 }
 
-/* D-004: cada fator XFCE gera o --scale inverso (tabela fixa). A ordem
- * começa fora do default "1" para que cada set_active_id dispare o
- * handler (troca de id); 1.25x e 1x são os casos exigidos pelo plano. */
+
 static void
 test_scale_inverse_table (void)
 {
@@ -293,11 +274,7 @@ test_scale_inverse_table (void)
   fixture_free (&f);
 }
 
-/* D-010 salva->restaura: escolhe 1.5 no combo (xrandr 0.667 logado),
- * aguarda o debounce de qs_cache_schedule_save (500ms) gravar
- * display/scale_HDMI-1=1.5 no ini isolado e, com widgets novos sobre o
- * mesmo cache, prova que fill_scale_combo restaura o active id "1.5"
- * e que o xrandr de reaplicação roda de novo. */
+
 static void
 test_save_restore_persist (void)
 {
@@ -325,7 +302,7 @@ test_save_restore_persist (void)
   g_free (cached);
   fixture_free (&f);
 
-  /* Restaura: widgets novos, mesmo XDG_CACHE_HOME isolado. */
+
   fixture_init (&f);
   display_refresh_tile (f.qs);
   g_assert_true (wait_combo (f.qs->mon_combo, "HDMI-1", 3000));
@@ -335,10 +312,7 @@ test_save_restore_persist (void)
   fixture_free (&f);
 }
 
-/* D-010 sair->voltar da tela: com 1.75 salvo para HDMI-1, trocar o
- * mon_combo para DP-1 (sem escala salva: cai para o default "1") e
- * voltar para HDMI-1 preserva o active id "1.75" do cache, com
- * reaplicação xrandr (0.571x0.571) registrada no log. */
+
 static void
 test_leave_and_back_preserved (void)
 {
@@ -374,8 +348,7 @@ test_leave_and_back_preserved (void)
   fixture_free (&f);
 }
 
-/* D-010 mutação de dados: valor inválido no cache ("bogus") é ignorado —
- * fill_scale_combo cai para "1" e nenhum xrandr --scale é reaplicado. */
+
 static void
 test_invalid_scale_fallback (void)
 {
@@ -413,8 +386,8 @@ main (int argc, char **argv)
   g_test_init (&argc, &argv, NULL);
   tmp_root = g_dir_make_tmp ("qs-test-display-scale-XXXXXX", NULL);
   g_assert_nonnull (tmp_root);
-  /* D-010: XDG ANTES de gtk_init_check — o GLib cacheia os dirs do
-   * usuário no primeiro uso e o cache real (~/.cache) seria poluído. */
+
+
   g_setenv ("XDG_CACHE_HOME", tmp_root, TRUE);
   g_setenv ("XDG_DATA_HOME", tmp_root, TRUE);
   g_reload_user_special_dirs_cache ();

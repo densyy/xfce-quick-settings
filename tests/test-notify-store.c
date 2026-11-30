@@ -1,8 +1,3 @@
-/* Testes do qs-notify-store: flat_text, notice_time e backend sqlite.
- *
- * Isolamento: XDG_CACHE_HOME temporário (setado 1x no main); o banco
- * de teste é criado sob <tmp>/xfce4/notifyd/log.sqlite.
- */
 #include <glib.h>
 #include <glib/gstdio.h>
 #include <sqlite3.h>
@@ -17,7 +12,7 @@ db_path (void)
   return g_build_filename (tmp_root, "xfce4", "notifyd", "log.sqlite", NULL);
 }
 
-/* Cria um banco com nrows linhas; timestamps = base+i (microssegundos). */
+
 static void
 make_db (gint nrows, gint64 base_ts)
 {
@@ -70,18 +65,18 @@ test_flat_basic (void)
   g_free (flat);
 }
 
-/* Timestamp antigo em segundos usa "%d/%m %H:%M" (11 chars). */
+
 static void
 test_time_old (void)
 {
-  gchar *text = notice_time (946684800); /* 2000-01-01 00:00:00 UTC */
+  gchar *text = notice_time (946684800);
 
   g_assert_nonnull (text);
   g_assert_cmpuint (strlen (text), ==, 11);
   g_free (text);
 }
 
-/* Timestamp de agora em microssegundos usa "%H:%M" (5 chars). */
+
 static void
 test_time_today (void)
 {
@@ -94,7 +89,7 @@ test_time_today (void)
   g_free (text);
 }
 
-/* 35 linhas → retorna 30, em ordem DESC de timestamp. */
+
 static void
 test_sqlite_roundtrip (void)
 {
@@ -115,7 +110,7 @@ test_sqlite_roundtrip (void)
   g_list_free_full (notices, notice_free);
 }
 
-/* signature = COUNT + MAX(timestamp). */
+
 static void
 test_sqlite_signature (void)
 {
@@ -129,7 +124,7 @@ test_sqlite_signature (void)
   g_assert_cmpint (max_ts, ==, base + 34);
 }
 
-/* Banco sem a tabela: FALSE/NULL sem crash. */
+
 static void
 test_sqlite_no_table (void)
 {
@@ -149,7 +144,7 @@ test_sqlite_no_table (void)
   g_free (path);
 }
 
-/* Banco ausente: NULL/FALSE sem crash. */
+
 static void
 test_sqlite_missing (void)
 {

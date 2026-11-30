@@ -1,10 +1,3 @@
-/* test-wifi-flow.c — fluxos assíncronos de Wi-Fi (qs-wifi.c).
- *
- * Usa somente tests/fakebin/nmcli via PATH e XDG temporário; nenhum comando
- * real de rede é executado. Cobre load (cache/scan/erro/dead), lista diff,
- * conexão (perfil salvo, senha, falha, dead), cache de perfis e página.
- * Precisa de display para os widgets; pula sem display.
- */
 #include <string.h>
 
 #include <glib.h>
@@ -456,7 +449,6 @@ activate_with_dialog (QuickSettings *qs,
   dialog_password = NULL;
 }
 
-/* --- testes --- */
 
 static void
 test_free_cache_before_init (void)
@@ -777,22 +769,21 @@ test_connect_open_commands (void)
   activate_row (f->qs, open);
   g_assert_true (wait_log ("device wifi connect Open", 10000));
   run_loop_ms (300);
-  /* Load pre-warm + reload pós-connect: 2 queries de perfis. Antes do
-   * pre-warm no load worker (D-003) este total era 1. */
+
+
   g_assert_cmpuint (log_count ("connection show"), ==, 2);
   g_assert_false (f->qs->scanning_wifi);
 
   g_setenv ("QS_FAKE_NMCLI_PROFILES", "Open:802-11-wireless\n", TRUE);
-  /* Perfil criado fora da janela do reload pós-connect: o snapshot
-   * pre-warmed ainda não o contém (TTL 60s), então invalida para o worker
-   * reconsultar, como faria após expirar. */
+
+
   wifi_free_cache ();
   open = find_row (f->qs, "Open");
   g_assert_nonnull (open);
   activate_row (f->qs, open);
   g_assert_true (wait_log ("connection up Open", 10000));
   run_loop_ms (300);
-  /* #3 worker re-query após invalidação + #4 reload pós-connect. */
+
   g_assert_cmpuint (log_count ("connection show"), ==, 4);
   g_assert_false (f->qs->scanning_wifi);
   fixture_clear (f);
@@ -840,8 +831,8 @@ test_connect_saved_first_click_no_dialog (void)
   if (skip_no_display ())
     return;
   reset_env ();
-  /* Cold start: sem o pre-warm do load worker o cache segue inválido e o
-   * primeiro clique numa rede salva abriria o dialog de senha (D-003). */
+
+
   wifi_free_cache ();
   g_setenv ("QS_FAKE_NMCLI_LIST", ":Casa:70:WPA2\n", TRUE);
   g_setenv ("QS_FAKE_NMCLI_PROFILES", "Casa:802-11-wireless\n", TRUE);
@@ -850,11 +841,11 @@ test_connect_saved_first_click_no_dialog (void)
   wifi_show_page (f->qs);
   casa = wait_row (f->qs, "Casa");
   g_assert_nonnull (casa);
-  /* O load pre-warmou o saved-set off-UI antes de pintar a lista. */
+
   g_assert_true (wait_log ("connection show", 10000));
   g_remove (log_path);
-  /* Clique sem senha: rede salva não pode abrir dialog. O probe CANCEL só
-   * existe para não travar se o dialog abrir (e aí nenhum up acontece). */
+
+
   activate_with_dialog (f->qs, casa, GTK_RESPONSE_CANCEL, NULL);
   g_assert_true (wait_log ("connection up Casa", 10000));
   g_assert_false (log_contains ("device wifi connect Casa"));
@@ -875,7 +866,7 @@ test_connect_unknown_prompts_password (void)
   reset_env ();
   wifi_free_cache ();
   g_setenv ("QS_FAKE_NMCLI_LIST", ":Nova:60:WPA2\n", TRUE);
-  /* Sem QS_FAKE_NMCLI_PROFILES: SSID desconhecido mesmo após o pre-warm. */
+
   f = g_new0 (Fixture, 1);
   fixture_init (f);
   wifi_show_page (f->qs);

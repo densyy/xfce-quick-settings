@@ -1,5 +1,3 @@
-/* test-sysmon-data.c — GTest para qs-sysmon-data (grupo 5).
- * Puros + leituras live de /proc (sem widgets, sem display). */
 #include <string.h>
 
 #include <glib.h>
@@ -19,7 +17,7 @@ test_unescape_basic (void)
 static void
 test_unescape_other_octal (void)
 {
-  /* \077 não é mapeado: passa os 4 chars literalmente. */
+
   gchar *r = unescape_mount ("a\\077b");
 
   g_assert_cmpstr (r, ==, "a\\077b");
@@ -38,7 +36,7 @@ test_unescape_plain (void)
 static void
 test_unescape_lone_backslash (void)
 {
-  /* '\b' não é sequência \0XX: passa literal. */
+
   gchar *r = unescape_mount ("a\\b");
 
   g_assert_cmpstr (r, ==, "a\\b");

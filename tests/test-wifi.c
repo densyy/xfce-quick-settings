@@ -1,4 +1,3 @@
-/* Testes do grupo 3: qs-wifi-backend (parse puro + fake nmcli via PATH). */
 #include <string.h>
 
 #include <glib.h>
@@ -66,7 +65,7 @@ test_parse_basic (void)
 static void
 test_parse_dedup (void)
 {
-  /* mesmo SSID duas vezes: fica o maior sinal; active se algum '*' */
+
   GList   *nets = parse_wifi_list ("*:Net:50:WPA2\n:Net:80:WPA2\n");
   WifiNet *n;
 
@@ -120,7 +119,7 @@ test_set_enabled (void)
   push_fakebin ();
   g_setenv ("QS_FAKE_LOG", log, TRUE);
   g_remove (log);
-  /* spawn é assíncrono: espera até ~2s pelo log do fake. */
+
   wifi_set_enabled (TRUE);
   gboolean seen = FALSE;
 

@@ -67,7 +67,7 @@ swap_saved_set (GHashTable *fresh)
   g_mutex_unlock (&wifi_saved_mutex);
 }
 
-/* WORKER ONLY: rebuilds the set; swaps the table under lock. */
+
 static void
 wifi_saved_refresh_sync (void)
 {
@@ -91,7 +91,7 @@ wifi_saved_refresh_sync (void)
   swap_saved_set (fresh);
 }
 
-/* UI-SAFE (no spawn): cached answer only; FALSE when stale/unknown. */
+
 static gboolean
 wifi_saved_lookup_cached (const gchar *ssid)
 {
@@ -105,7 +105,7 @@ wifi_saved_lookup_cached (const gchar *ssid)
   return saved;
 }
 
-/* WORKER ONLY: refresh-if-stale then lookup (may spawn nmcli). */
+
 static gboolean
 wifi_saved_query_sync (const gchar *ssid)
 {
@@ -295,8 +295,7 @@ wifi_patch_row (GtkWidget     *row,
   g_list_free (kids);
 }
 
-/* Diffs the list box by SSID: patches matching rows, appends new ones in
- * scan order, drops gone SSIDs (and stale placeholders). */
+
 static void
 wifi_fill_empty (QuickSettings *qs)
 {
@@ -334,8 +333,8 @@ static void
 wifi_fill_list (QuickSettings *qs,
                 GList         *nets)
 {
-  GHashTable *wanted = NULL;   /* ssid -> WifiNet* */
-  GHashTable *existing = NULL; /* ssid -> GtkListBoxRow* */
+  GHashTable *wanted = NULL;
+  GHashTable *existing = NULL;
   GList      *rows;
   GList      *l;
   const gchar *active_ssid = NULL;
@@ -380,7 +379,7 @@ wifi_fill_list (QuickSettings *qs,
       WifiNet   *net = nl->data;
       GtkWidget *row = g_hash_table_lookup (existing, net->ssid);
 
-      /* Patched in place; GTK3 GtkListBox has no reorder API. */
+
       if (row != NULL)
         wifi_patch_row (row, net);
       else
@@ -396,7 +395,6 @@ wifi_fill_list (QuickSettings *qs,
   gtk_widget_show_all (qs->wifi_list);
 }
 
-/* Async Wi-Fi load: list + radio fetched together in the worker. */
 
 typedef struct
 {
@@ -420,9 +418,8 @@ wifi_load_thread (gpointer data)
   w->list_out = run_command (cmd);
   g_free (cmd);
   w->radio_out = run_command ("nmcli radio wifi");
-  /* Pre-warm the saved-profile cache off the UI thread so the
-   * row-activated lookup hits for saved networks on first click.
-   * Unknown SSIDs stay unsaved (safe default: password prompt). */
+
+
   wifi_saved_refresh_sync ();
   g_idle_add (wifi_load_idle, w);
   return NULL;
@@ -511,13 +508,12 @@ wifi_load_async (QuickSettings *qs,
     }
 }
 
-/* Async connect: saved-profile decision + nmcli run in the worker. */
 
 typedef struct
 {
   QuickSettings *qs;
   gchar         *ssid;
-  gchar         *password; /* NULL when open/saved */
+  gchar         *password;
   gboolean       have_password;
   gchar         *output;
   gchar         *errout;
@@ -564,7 +560,7 @@ wifi_connect_thread (gpointer data)
   if (error != NULL)
     g_clear_error (&error);
   g_free (cmd);
-  wifi_saved_invalidate (); /* new profile may exist now */
+  wifi_saved_invalidate ();
   g_idle_add (wifi_connect_idle, c);
   return NULL;
 }
@@ -681,7 +677,7 @@ on_wifi_row_activated (GtkListBox    *box,
     return;
   secured = GPOINTER_TO_INT (g_object_get_data (G_OBJECT (row),
                                                  "qs-secured"));
-  /* Cache-only lookup: stale/unknown SSIDs prompt, the safe default. */
+
   if (secured && !wifi_saved_lookup_cached (ssid))
     wifi_password_dialog (qs, ssid);
   else
@@ -727,7 +723,6 @@ on_wifi_scan_clicked (GtkButton *button,
   wifi_load_async ((QuickSettings *) user_data, TRUE);
 }
 
-/* Module-public (called by the qs-net facade). */
 
 void
 wifi_show_page (QuickSettings *qs)
@@ -739,7 +734,7 @@ wifi_show_page (QuickSettings *qs)
   wifi_load_async (qs, FALSE);
 }
 
-/* Cached tile paint: sync, no spawn. Reads qs->wifi_on, only touches widgets. */
+
 static void
 wifi_paint_tile (QuickSettings *qs,
                  gboolean       on,
@@ -761,7 +756,7 @@ wifi_update_tile (QuickSettings *qs)
   wifi_paint_tile (qs, qs->wifi_on, command_exists ("nmcli"));
 }
 
-/* Async correction probe. Worker runs only plain-data queries. */
+
 typedef struct
 {
   QuickSettings *qs;
@@ -776,7 +771,7 @@ wifi_tile_probe_idle (gpointer data)
   WifiTileProbe *p = data;
   QuickSettings *qs = p->qs;
 
-  /* Stale or torn-down: drop; a page load owns the tile while running. */
+
   if (!g_atomic_int_get (&qs->dead) && p->seq == qs->cache_seq && !qs->scanning_wifi)
     {
       qs->wifi_on = p->on;
@@ -833,8 +828,8 @@ wifi_build_page (GtkWidget     *stack,
 
   wifi_saved_ensure ();
   gtk_stack_add_named (GTK_STACK (stack), page, "wifi");
-  /* Single click connects: without this only double-click/Enter emits
-   * row-activated and a plain click looks dead. */
+
+
   gtk_list_box_set_activate_on_single_click (GTK_LIST_BOX (qs->wifi_list),
                                              TRUE);
   g_signal_connect (qs->wifi_switch, "notify::active",

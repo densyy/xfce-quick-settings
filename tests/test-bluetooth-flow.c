@@ -1,9 +1,3 @@
-/* test-bluetooth-flow.c — fluxos da página Bluetooth com fakebin.
- *
- * Dirige qs-bluetooth.c pela UI real (builders + sinais) e por cache/tile,
- * sempre com PATH prefixado por tests/fakebin e QS_FAKE_LOG provando os
- * comandos. Nenhum bluetoothctl real é executado. Sem display, pula.
- */
 #include <glib.h>
 #include <glib/gstdio.h>
 #include <gtk/gtk.h>
@@ -491,7 +485,6 @@ create_state_file (const gchar *path,
   g_free (content);
 }
 
-/* --- página, carga e cache --- */
 
 static void
 test_page_load_and_cache (void)
@@ -674,7 +667,6 @@ test_page_no_adapter_and_missing_tool (void)
   free_fixture (qs, stack, log);
 }
 
-/* --- scan --- */
 
 static void
 test_scan_flow (void)
@@ -731,7 +723,6 @@ test_scan_flow (void)
   free_fixture (qs, stack, log);
 }
 
-/* --- switch e reload --- */
 
 static void
 test_switch_reload (void)
@@ -808,7 +799,6 @@ test_switch_reload (void)
   free_fixture (qs, stack, log);
 }
 
-/* --- tile assíncrono --- */
 
 static void
 test_tile_probe (void)
@@ -901,7 +891,6 @@ test_tile_probe (void)
   free_fixture (qs, stack, log);
 }
 
-/* --- link/detalhe --- */
 
 static void
 enable_connect_success (void)
@@ -1081,9 +1070,7 @@ test_link_disconnect_success (void)
   free_fixture (qs, stack, log);
 }
 
-/* Regressão do bug reportado: o verbo falha mas o BlueZ conecta mesmo
- * assim. A falha do verbo não pode falhar de imediato: a assinatura fica
- * até o evento ou o fallback. */
+
 static void
 test_link_connect_cut_short_but_connected (void)
 {
@@ -1133,8 +1120,7 @@ test_link_connect_cut_short_but_connected (void)
   free_fixture (qs, stack, log);
 }
 
-/* O `connect` pode bloquear pelo timeout de página do BlueZ: o evento
- * fecha o link com o verbo ainda em execução, sem esperar o watchdog. */
+
 static void
 test_link_connect_slow_but_ok (void)
 {
@@ -1222,8 +1208,8 @@ test_link_failure_detail (void)
   run_loop_ms (300);
   g_assert_cmpstr (gtk_label_get_text (GTK_LABEL (qs->bt_status)), ==,
                    "Connecting…");
-  /* Sem sinal, o fallback com 3 leituras espaçadas acusa a falha
-   * com detalhe: 1 info inicial do toggle + 3 do fallback. */
+
+
   g_assert_true (wait_label (qs->bt_status,
                              "Failed to connect Buds: Failed to connect: "
                              "org.bluez.Error.Failed", FALSE, 8000));
@@ -1460,7 +1446,7 @@ test_link_event_fallback_no_signal (void)
                    "Connecting…");
   g_assert_true (wait_label (qs->bt_status, "Failed to connect Buds:",
                              TRUE, 8000));
-  /* 1 info inicial do toggle + 3 leituras do fallback espaçadas. */
+
   g_assert_cmpuint (log_count (log, "info 11:22:33:44:55:66"), ==, 4);
   assert_file_text (state, "no\n");
   run_loop_ms (1500);
@@ -1656,10 +1642,7 @@ wait_row_connected (QuickSettings *qs,
   return wait_until (row_connected_ready, &w, timeout_ms);
 }
 
-/* RF-001: mudança externa via watch persistente da página repinta a
- * row sem Scan em até 2 s. Emite Paired+Connected sobre o watch da
- * página capturado via bt_signal_subscribe_fn; sem emissão a row
- * permanece inalterada (sinal de falha). */
+
 static void
 test_page_watch_external_update (void)
 {
@@ -1715,9 +1698,7 @@ test_page_watch_external_update (void)
   free_fixture (qs, stack, log);
 }
 
-/* RF-004: clique engolido por busy mostra feedback em até 200 ms
- * sem spawn extra. O segundo clique sobre o mesmo MAC em curso
- * escreve "Ocupado, aguarde…" e não dispara novo connect/info. */
+
 static void
 test_toggle_busy_feedback (void)
 {
@@ -1775,9 +1756,7 @@ test_toggle_busy_feedback (void)
   free_fixture (qs, stack, log);
 }
 
-/* RF-003: rótulos por verbo. O fluxo pair+trust+connect exibe um
- * rótulo de verbo (Pairing…/Trusting…/Connecting…) e nunca volta
- * para Loading… no meio do link. */
+
 static void
 test_link_verb_labels (void)
 {
@@ -1827,9 +1806,7 @@ test_link_verb_labels (void)
   free_fixture (qs, stack, log);
 }
 
-/* RF-006: trust standalone por row executa o verbo e, após reload
- * via `info`, a row exibe trusted com `info MAC` confirmando
- * Trusted yes persistido. */
+
 static void
 test_trust_row_success (void)
 {
@@ -1883,9 +1860,7 @@ test_trust_row_success (void)
   free_fixture (qs, stack, log);
 }
 
-/* RF-005: Agent1 restrito ao alvo. O segundo device path é
- * rejeitado: qs_bt_agent_path_matches devolve FALSE para o
- * estranho e TRUE para o alvo (mesmo com outro adaptador). */
+
 static void
 test_agent_path_negative (void)
 {
@@ -1933,9 +1908,7 @@ fake_rename_dbus_fail (const gchar *mac,
   return FALSE;
 }
 
-/* RF-007 D-022: rename primario via D-Bus direto com fallback
- * select mais set-alias que repinta a row com o novo nome. Sem
- * stub o D-Bus real falha sem barramento e o fallback cobre. */
+
 static void
 test_rename_apply_success (void)
 {
@@ -2021,8 +1994,7 @@ test_rename_fallback_dbus (void)
   test_subscribe_restore ();
 }
 
-/* D-018: remove por row. O dialogo de confirmacao e fechado
- * automaticamente pelo timeout; cancelar nao gera spawn. */
+
 static gboolean dialog_seen_remove = FALSE;
 
 static gboolean
@@ -2096,8 +2068,7 @@ find_popup_item (GtkWidget   *menu,
   return found;
 }
 
-/* RF-001: menu da row contem Remove depois de Rename; ativar abre a
- * confirmacao e nunca dispara o toggle de clique simples. */
+
 static void
 test_remove_menu_no_toggle (void)
 {
@@ -2173,7 +2144,7 @@ test_remove_menu_no_toggle (void)
     g_assert_cmpstr (labels[2], ==, "Remove…");
     g_list_free (kids);
   }
-  /* Clique simples com o menu aberto e suprimido: nao gera spawn. */
+
   g_signal_emit_by_name (qs->bt_list, "row-selected", row);
   run_loop_ms (200);
   g_assert_false (log_has (log, "info 11:22:33:44:55:66"));
@@ -2192,8 +2163,7 @@ test_remove_menu_no_toggle (void)
   free_fixture (qs, NULL, log);
 }
 
-/* RF-005: confirmar o remove deleta cache e row; o removido era o
- * conectado, entao bt_sub volta a On com feedback Removed. */
+
 static void
 test_remove_apply_success (void)
 {
@@ -2239,8 +2209,7 @@ test_remove_apply_success (void)
   free_fixture (qs, stack, log);
 }
 
-/* RF-005: falha do verbo mantem cache e row com feedback; apos
- * liberar o busy, nova tentativa com info presente atualiza a row. */
+
 static void
 test_remove_apply_failure (void)
 {
@@ -2275,8 +2244,7 @@ test_remove_apply_failure (void)
   row = find_row (qs, "11:22:33:44:55:66");
   g_assert_nonnull (row);
 
-  /* Busy liberou: sem falha, o verbo passa e a releitura de info
-   * ainda enxerga o dispositivo, entao a row e atualizada. */
+
   g_unsetenv ("QS_FAKE_BT_REMOVE_FAIL");
   bt_remove_apply (qs, "11:22:33:44:55:66");
   g_assert_true (wait_label (qs->bt_status, "Removed Buds.", FALSE,
@@ -2289,8 +2257,7 @@ test_remove_apply_failure (void)
   free_fixture (qs, stack, log);
 }
 
-/* RF-005/RNF-004: guards de MAC invalido, busy/duplo clique, widget
- * morto e row insensivel nunca geram spawn duplo nem tocam widget. */
+
 static void
 test_remove_guards (void)
 {
@@ -2315,7 +2282,7 @@ test_remove_guards (void)
                    "Dispositivo inválido.");
   g_assert_cmpuint (log_count (log, "remove"), ==, 0);
 
-  /* Duplo clique: a segunda chamada encontra busy e nao gera spawn. */
+
   bt_remove_apply (qs, "11:22:33:44:55:66");
   bt_remove_apply (qs, "11:22:33:44:55:66");
   g_assert_cmpstr (gtk_label_get_text (GTK_LABEL (qs->bt_status)), ==,
@@ -2324,7 +2291,7 @@ test_remove_guards (void)
                              5000));
   g_assert_cmpuint (log_count (log, "remove 11:22:33:44:55:66"), ==, 1);
 
-  /* Widget morto: nada acontece e nada e tocado. */
+
   qs->dead = TRUE;
   bt_remove_apply (qs, "11:22:33:44:55:66");
   run_loop_ms (200);
@@ -2333,7 +2300,7 @@ test_remove_guards (void)
   run_loop_ms (100);
   g_assert_cmpuint (log_count (log, "remove 11:22:33:44:55:66"), ==, 1);
 
-  /* Row insensivel via dialogo: feedback sem abrir confirmacao. */
+
   qs->dead = FALSE;
   gtk_widget_set_sensitive (row, FALSE);
   bt_remove_row (qs, GTK_LIST_BOX_ROW (row));
@@ -2344,7 +2311,7 @@ test_remove_guards (void)
   free_fixture (qs, stack, log);
 }
 
-/* RF-005: cancelar a confirmacao nao gera spawn do verbo. */
+
 static void
 test_remove_cancel_no_spawn (void)
 {
@@ -2412,8 +2379,8 @@ test_hide_nameless_devices (void)
             "Device AA:BB:CC:DD:EE:18\r\n"
             "Device 11:22:33:44:55:66 Buds",
             TRUE);
-  /* Rota bt_apply_filtered_devices: furos nos listados filtrados também
-   * precisam continuar ocultos. */
+
+
   g_setenv ("QS_FAKE_BT_PAIRED",
             "Device AA:BB:CC:DD:EE:21 Unknown\n"
             "Device AA:BB:CC:DD:EE:22 aa:bb:cc:dd:ee:22",

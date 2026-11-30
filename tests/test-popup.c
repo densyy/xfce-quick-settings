@@ -1,10 +1,3 @@
-/* test-popup.c — posicionamento e auto-hide do popup.
- *
- * O host do botão é uma GtkWindow real, mas sem decoração, sem foco e
- * com opacidade 0 (compositor do xfwm4): fica invisível e some no fim
- * de cada caso. O popup, quando só precisa de visibilidade, usa
- * GtkOffscreenWindow. Sem display os casos dão skip.
- */
 #include <glib.h>
 #include <glib/gstdio.h>
 #include <gtk/gtk.h>
@@ -61,8 +54,7 @@ primary_workarea (void)
   return area;
 }
 
-/* Host invisível: botão em (0,0) dentro de um GtkFixed. Espera a janela
- * mapear na posição pedida pelo WM antes de devolver. */
+
 static GtkWidget *
 make_host (GtkWidget  *button,
            GtkWidget **fixed_out,
@@ -107,7 +99,7 @@ make_host (GtkWidget  *button,
   return host;
 }
 
-/* Posição com tamanhos inválidos usa 320x200 e clampa na esquerda. */
+
 static void
 test_position_defaults (void)
 {
@@ -134,7 +126,7 @@ test_position_defaults (void)
   qs->popup = popup;
   area = primary_workarea ();
 
-  /* Sem GdkWindow o posicionamento é um no-op seguro. */
+
   qs_popup_position_at_size (qs, 320, 200);
 
   host = make_host (button, &fixed, area.x + 2, area.y + 100, 60, 60);
@@ -156,7 +148,7 @@ test_position_defaults (void)
   qs_unref (qs);
 }
 
-/* Bordas direita e inferior: reposiciona o host e usa tamanho grande. */
+
 static void
 test_position_clamps (void)
 {
@@ -185,7 +177,7 @@ test_position_clamps (void)
 
   host = make_host (button, &fixed, area.x + area.width - 80,
                     area.y + area.height - 100, 80, 100);
-  /* Botão no canto direito/inferior do host para as bordas dispararem. */
+
   gtk_fixed_move (GTK_FIXED (fixed), button, 40, 72);
   run_loop_ms (100);
   gtk_widget_get_allocation (button, &allocation);
@@ -205,7 +197,7 @@ test_position_clamps (void)
   gtk_window_get_position (GTK_WINDOW (popup), &x, &y);
   g_assert_cmpint (y, ==, area.y + 6);
 
-  /* Caminho legado: mede via gtk_window_get_size e delega. */
+
   gtk_window_set_default_size (GTK_WINDOW (popup), 640, 480);
   qs_popup_position (qs);
   gtk_window_get_position (GTK_WINDOW (popup), &x, &y);
@@ -217,8 +209,7 @@ test_position_clamps (void)
   qs_unref (qs);
 }
 
-/* Popup real, invisível (opacidade 0) e sem foco: grab e visibilidade
- * funcionam como no plugin sem interferir no desktop. */
+
 static GtkWidget *
 make_popup (void)
 {
@@ -233,8 +224,7 @@ make_popup (void)
   return popup;
 }
 
-/* Move o popup (ainda oculto) para longe do ponteiro: mapear embaixo
- * dele troca a janela do device e invalida as coordenadas relativas. */
+
 static void
 park_popup (GtkWidget   *popup,
             gint         ptr_x,
@@ -249,7 +239,7 @@ park_popup (GtkWidget   *popup,
   gtk_window_move (GTK_WINDOW (popup), MAX (x, area.x), MAX (y, area.y));
 }
 
-/* Coordenadas do ponteiro relativas à janela do botão. */
+
 static void
 pointer_rel (GtkWidget *button,
              gint      *rel_x,
@@ -264,7 +254,7 @@ pointer_rel (GtkWidget *button,
   gdk_window_get_device_position (window, pointer, rel_x, rel_y, NULL);
 }
 
-/* Ponteiro: sem botão, sem janela, sobre e fora da alocação do botão. */
+
 static void
 test_pointer_on_button (void)
 {
@@ -298,7 +288,7 @@ test_pointer_on_button (void)
   g_assert_nonnull (pointer);
   gdk_device_get_position (pointer, NULL, &ptr_x, &ptr_y);
 
-  /* Host mapeado longe do ponteiro: FALSE. */
+
   host = make_host (button, &fixed,
                     (ptr_x < area.x + area.width / 2)
                     ? area.x + area.width - 60 : area.x,
@@ -312,7 +302,7 @@ test_pointer_on_button (void)
   g_assert_false (qs_popup_pointer_on_button (qs));
   gtk_widget_destroy (host);
 
-  /* Host mapeado debaixo do ponteiro, botão em (0,0): TRUE. */
+
   button = gtk_button_new_with_label ("qs");
   qs->button = button;
   host = make_host (button, &fixed, ptr_x - 20, ptr_y - 20, 60, 40);
@@ -332,7 +322,7 @@ test_pointer_on_button (void)
   qs_unref (qs);
 }
 
-/* Focus-out: invisível, grab ativo, ponteiro no botão e clique fora. */
+
 static void
 test_focus_out (void)
 {
@@ -365,7 +355,7 @@ test_focus_out (void)
   g_assert_nonnull (pointer);
   gdk_device_get_position (pointer, NULL, &ptr_x, &ptr_y);
 
-  /* Botão longe do ponteiro: clique fora fecha. */
+
   host = make_host (button, &fixed,
                     (ptr_x < area.x + area.width / 2)
                     ? area.x + area.width - 60 : area.x,
@@ -388,7 +378,7 @@ test_focus_out (void)
   g_assert_false (gtk_widget_get_visible (popup));
   gtk_widget_destroy (host);
 
-  /* Host mapeado debaixo do ponteiro: o botão não fecha o popup. */
+
   button = gtk_button_new_with_label ("qs");
   qs->button = button;
   host = make_host (button, &fixed, ptr_x - 20, ptr_y - 20, 60, 40);
@@ -406,7 +396,7 @@ test_focus_out (void)
       g_assert_true (gtk_widget_get_visible (popup));
     }
 
-  /* Grab em processo: não fecha. */
+
   park_popup (popup, ptr_x, ptr_y, area);
   gtk_widget_show (popup);
   run_loop_ms (50);
@@ -423,7 +413,7 @@ test_focus_out (void)
     g_test_skip ("pointer on workarea edge");
 }
 
-/* Lógica pura do auto-hide: sem display, sem widgets. */
+
 static void
 test_should_hide (void)
 {
@@ -434,7 +424,7 @@ test_should_hide (void)
   g_assert_true (qs_popup_should_hide (TRUE, FALSE, FALSE, FALSE));
 }
 
-/* Escape fecha; outra tecla não. */
+
 static void
 test_key_press (void)
 {

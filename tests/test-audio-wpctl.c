@@ -1,9 +1,3 @@
-/* test-audio-wpctl.c — fluxos de audio com backend wpctl.
- *
- * PATH contem SOMENTE um dir fake com wpctl (copia de tests/fakebin/wpctl),
- * entao o probe cacheado por processo resolve AUDIO_WPCTL. Nenhum wpctl real
- * e executado. Precisa de display para os widgets GTK.
- */
 #include <string.h>
 
 #include <glib.h>
@@ -55,7 +49,7 @@ skip_no_display (void)
   return FALSE;
 }
 
-/* gtk_widget_get_tooltip_text devolve string nova: liberar apos comparar. */
+
 static void
 assert_tooltip (GtkWidget   *widget,
                 const gchar *expected)
@@ -66,7 +60,7 @@ assert_tooltip (GtkWidget   *widget,
   g_free (tip);
 }
 
-/* Widgets sem pai mantem a ref flutuante: sink, destruir e soltar a ref. */
+
 static void
 destroy_widget (GtkWidget *widget)
 {
@@ -161,7 +155,6 @@ init_widgets (QuickSettings *qs)
   qs->audio_in_vol_icon = gtk_image_new ();
 }
 
-/* --- probe do backend --- */
 
 static void
 test_wpctl_probe (void)
@@ -170,7 +163,6 @@ test_wpctl_probe (void)
   g_assert_false (audio_have_amixer_avail ());
 }
 
-/* --- refresh de volume sink/source --- */
 
 static void
 test_wpctl_refresh_volume (void)
@@ -198,7 +190,6 @@ test_wpctl_refresh_volume (void)
   qs_unref (qs);
 }
 
-/* --- refresh de dispositivos via "wpctl status" --- */
 
 static void
 test_wpctl_devices (void)
@@ -227,7 +218,6 @@ test_wpctl_devices (void)
   qs_unref (qs);
 }
 
-/* --- sliders e set-default --- */
 
 static void
 test_wpctl_controls (void)

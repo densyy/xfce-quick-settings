@@ -1,15 +1,3 @@
-/* test-display-nav.c — navegação dos tiles Display/Night Light (qs-display.c).
- *
- * Constrói a seção Display completa e emite "clicked" nos tiles
- * (on_night_tile_clicked / on_display_tile_clicked) e nos botões qs-back
- * das páginas "night"/"display" (on_night_back_clicked /
- * on_display_back_clicked), validando o stack visível e o subtítulo do
- * nightlight.
- *
- * PATH contém SOMENTE tests/fakebin: xrandr/redshift falsos; nenhuma
- * ferramenta real é executada (QS_FAKE_LOG prova os argv chamados).
- * Precisa de display (widgets reais nunca mapeados): pula sem display.
- */
 #include <glib.h>
 #include <glib/gstdio.h>
 #include <gtk/gtk.h>
@@ -108,7 +96,7 @@ wait_label_has (GtkWidget   *label,
   return (text != NULL && strstr (text, needle) != NULL);
 }
 
-/* Acha o GtkButton de classe "qs-back" dentro de uma página do stack. */
+
 static GtkWidget *
 find_back_button (GtkWidget *root)
 {
@@ -144,7 +132,6 @@ visible_is (GtkWidget   *stack,
                     name) == 0;
 }
 
-/* --- night light: tile + voltar --- */
 
 static void
 test_night_tile_and_back (void)
@@ -180,17 +167,17 @@ test_night_tile_and_back (void)
   g_assert_true (GTK_IS_BUTTON (qs->night_tile));
   g_assert_cmpstr (gtk_label_get_text (GTK_LABEL (qs->night_sub)), ==, "Off");
 
-  /* on_night_tile_clicked: página "night". */
+
   g_signal_emit_by_name (qs->night_tile, "clicked");
   g_assert_true (visible_is (stack, "night"));
 
-  /* Preset -> subtítulo "Day" (redshift falso, logado). */
+
   g_assert_true (night_available ());
   gtk_toggle_button_set_active (GTK_TOGGLE_BUTTON (qs->night_day), TRUE);
   g_assert_cmpstr (gtk_label_get_text (GTK_LABEL (qs->night_sub)), ==, "Day");
   g_assert_true (wait_log ("redshift -P -O 6500K", 2000));
 
-  /* on_night_back_clicked: night_update_sub + "main". */
+
   page = gtk_stack_get_child_by_name (GTK_STACK (stack), "night");
   g_assert_nonnull (page);
   back = find_back_button (page);
@@ -206,7 +193,6 @@ test_night_tile_and_back (void)
   qs_unref (qs);
 }
 
-/* --- display: tile + voltar --- */
 
 static void
 test_display_tile_and_back (void)
@@ -241,13 +227,13 @@ test_display_tile_and_back (void)
 
   g_assert_true (GTK_IS_BUTTON (qs->display_tile));
 
-  /* on_display_tile_clicked: display_load_async (xrandr falso) + página. */
+
   g_signal_emit_by_name (qs->display_tile, "clicked");
   g_assert_true (visible_is (stack, "display"));
   g_assert_true (wait_log ("xrandr --query", 3000));
   g_assert_true (wait_label_has (qs->display_sub, "HDMI-1", 3000));
 
-  /* on_display_back_clicked: show_main_page. */
+
   page = gtk_stack_get_child_by_name (GTK_STACK (stack), "display");
   g_assert_nonnull (page);
   back = find_back_button (page);
@@ -274,7 +260,7 @@ main (int argc, char **argv)
   g_setenv ("XDG_CACHE_HOME", tmp_root, TRUE);
   g_setenv ("XDG_DATA_HOME", tmp_root, TRUE);
 
-  /* PATH só com fakes: xrandr/redshift reais nunca são chamados. */
+
   cwd = g_get_current_dir ();
   fakebin = g_build_filename (cwd, "tests", "fakebin", NULL);
   g_free (cwd);

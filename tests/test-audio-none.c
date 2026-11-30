@@ -1,9 +1,3 @@
-/* test-audio-none.c — backend de audio indisponivel (sem pactl/wpctl/amixer).
- *
- * PATH contem SOMENTE um dir vazio: nenhuma ferramenta de audio real pode ser
- * executada. Verifica sliders/combos desabilitados e os caminhos de retorno
- * sem spawn. Precisa de display.
- */
 #include <glib.h>
 #include <glib/gstdio.h>
 #include <gtk/gtk.h>
@@ -35,7 +29,7 @@ skip_no_display (void)
   return FALSE;
 }
 
-/* gtk_widget_get_tooltip_text devolve string nova: liberar apos comparar. */
+
 static void
 assert_tooltip (GtkWidget   *widget,
                 const gchar *expected)

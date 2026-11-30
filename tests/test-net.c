@@ -1,14 +1,3 @@
-/* test-net.c — cobertura da fachada Connection (qs-net.c).
- *
- * Constrói a seção completa (grupo "Connection", tiles Wi-Fi/Bluetooth,
- * páginas "wifi"/"bt" e botões voltar), clica nos tiles (navegação +
- * load async) e nos botões qs-back (volta para "main" + net_update_tiles),
- * exercita net_refresh_bt_tile e net_cleanup (idempotente).
- *
- * PATH contém SOMENTE tests/fakebin: nmcli/bluetoothctl falsos; nenhuma
- * ferramenta real é executada (QS_FAKE_LOG prova os argv chamados).
- * Precisa de display (widgets reais nunca mapeados): pula sem display.
- */
 #include <glib.h>
 #include <glib/gstdio.h>
 #include <gtk/gtk.h>
@@ -130,7 +119,7 @@ wait_log_count (const gchar *path,
   return log_count (path, needle) >= want;
 }
 
-/* Espera os loads async de página (Wi-Fi/Bluetooth) terminarem. */
+
 static gboolean
 wait_pages_idle (const QuickSettings *qs,
                  guint                timeout_ms)
@@ -184,7 +173,7 @@ tree_has_label (GtkWidget   *root,
   return FALSE;
 }
 
-/* Acha o GtkButton de classe "qs-back" dentro de uma página do stack. */
+
 static GtkWidget *
 find_back_button (GtkWidget *root)
 {
@@ -212,7 +201,6 @@ find_back_button (GtkWidget *root)
   return NULL;
 }
 
-/* --- estrutura --- */
 
 static void
 test_net_build_section (void)
@@ -257,7 +245,7 @@ test_net_build_section (void)
   bt_page = gtk_stack_get_child_by_name (GTK_STACK (stack), "bt");
   g_assert_nonnull (wifi_page);
   g_assert_nonnull (bt_page);
-  /* Single click nas linhas Wi-Fi executa a ação (row-activated). */
+
   g_assert_true (gtk_list_box_get_activate_on_single_click (
                    GTK_LIST_BOX (qs->wifi_list)));
   g_assert_nonnull (find_back_button (wifi_page));
@@ -269,7 +257,6 @@ test_net_build_section (void)
   qs_unref (qs);
 }
 
-/* --- navegação + loads async + update/refresh + cleanup --- */
 
 static void
 test_net_navigation_flow (void)
@@ -307,7 +294,7 @@ test_net_navigation_flow (void)
   gtk_widget_show_all (stack);
   gtk_stack_set_visible_child_name (GTK_STACK (stack), "main");
 
-  /* Wi-Fi: tile -> página "wifi" + load async (nmcli falso). */
+
   g_signal_emit_by_name (qs->wifi_tile, "clicked");
   g_assert_cmpstr (gtk_stack_get_visible_child_name (GTK_STACK (stack)),
                    ==, "wifi");
@@ -316,7 +303,7 @@ test_net_navigation_flow (void)
   g_assert_true (wait_pages_idle (qs, 3000));
   g_assert_false (qs->scanning_wifi);
 
-  /* Voltar: net_update_tiles (cache + probe async) + "main". */
+
   radio0 = log_count (log, "radio wifi");
   page = gtk_stack_get_child_by_name (GTK_STACK (stack), "wifi");
   back = find_back_button (page);
@@ -328,7 +315,7 @@ test_net_navigation_flow (void)
   g_assert_true (wait_log_count (log, "radio wifi", radio0 + 1, 3000));
   run_loop_ms (200);
 
-  /* Bluetooth: tile -> página "bt" + load async (bluetoothctl falso). */
+
   g_signal_emit_by_name (qs->bt_tile, "clicked");
   g_assert_cmpstr (gtk_stack_get_visible_child_name (GTK_STACK (stack)),
                    ==, "bt");
@@ -337,7 +324,7 @@ test_net_navigation_flow (void)
   g_assert_true (wait_pages_idle (qs, 3000));
   g_assert_false (qs->scanning_bt);
 
-  /* Voltar pela página BT: também passa por net_update_tiles. */
+
   page = gtk_stack_get_child_by_name (GTK_STACK (stack), "bt");
   back = find_back_button (page);
   g_assert_nonnull (back);
@@ -346,7 +333,7 @@ test_net_navigation_flow (void)
                    ==, "main");
   run_loop_ms (200);
 
-  /* net_refresh_bt_tile: probe assíncrono do tile. */
+
   paired0 = log_count (log, "devices Paired");
   net_refresh_bt_tile (qs);
   g_assert_true (qs->bt_tile_probe);
@@ -354,7 +341,7 @@ test_net_navigation_flow (void)
   g_assert_true (wait_log_count (log, "devices Paired", paired0 + 1, 3000));
   run_loop_ms (200);
 
-  /* net_cleanup é idempotente. */
+
   net_cleanup ();
   net_cleanup ();
   net_cleanup ();
@@ -380,7 +367,7 @@ main (int argc, char **argv)
   g_setenv ("XDG_CACHE_HOME", tmp_root, TRUE);
   g_setenv ("XDG_DATA_HOME", tmp_root, TRUE);
 
-  /* PATH só com fakes: nmcli/bluetoothctl reais nunca são chamados. */
+
   cwd = g_get_current_dir ();
   fakebin = g_build_filename (cwd, "tests", "fakebin", NULL);
   g_free (cwd);

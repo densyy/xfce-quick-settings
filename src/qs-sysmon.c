@@ -98,7 +98,7 @@ cpu_pair_compare (gconstpointer a,
   return 0;
 }
 
-/* CPU topology for the CPU row header. Cached: never changes at runtime. */
+
 static void
 topology_fold_block (GArray *pairs,
                      gint    phys,
@@ -376,7 +376,7 @@ sysmon_refresh (QuickSettings *qs)
   refresh_ram (qs);
   refresh_cpu (qs);
 
-  /* Disks refresh only when the mount set changes; RAM/CPU always. */
+
   refresh_disks (qs);
 
 }

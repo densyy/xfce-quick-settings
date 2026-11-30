@@ -1,16 +1,6 @@
 #!/bin/sh
 set -eu
-#
-# BUILD PLUGIN
-#
-# Compila o plugin e grava o artefato versionado em
-# release/x86_64-linux/libquicksettings.so (rastreador no git).
-# O install NUNCA builda: só instala o artefato já gerado.
-#
 cd "$(dirname "$0")/.."
-#
-# COMPILE SOURCES
-#
 mkdir -p release/x86_64-linux
 cc -Wall -Wextra -Wconversion \
   -Werror=implicit-function-declaration \

@@ -3,7 +3,7 @@
 
 #include <gtk/gtk.h>
 
-/* Shared stylesheet. Loads once. */
+
 void qs_theme_load (void);
 
-#endif /* QS_THEME_H */
+#endif

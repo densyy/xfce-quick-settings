@@ -1,17 +1,3 @@
-/* Testes de segurança do path de conexão Wi-Fi (regressão contra injeção
- * de shell via SSID de AP rogue — o SSID é interpolado num comando nmcli
- * dentro de wifi_connect_thread, que o quota via g_shell_quote).
- *
- * Estratégia: display real + página Wi-Fi verdadeira (wifi_build_page) +
- * PATH com fakebin à frente (só o nosso nmcli falso responde; o resto do
- * PATH é preservado). O fake LOGA cada argv recebido em $QS_FAKE_LOG.
- * O teste emite "row-activated" na linha da rede adversarial (aberta, sem
- * diálogo de senha) e confere que o comando logado contém o SSID quotado
- * com aspas simples — e que nenhum arquivo marcador foi criado.
- *
- * Compilação: cc ... -o tests/test-wifi-security tests/test-wifi-security.c mais src/ todo ...
- * Execução: ./tests/test-wifi-security (pula sem display).
- */
 #include <glib.h>
 #include <glib/gstdio.h>
 #include <gtk/gtk.h>
@@ -76,8 +62,6 @@ read_log (void)
 }
 
 
-/* Polling com timeout (fatias de 100ms): elimina flakes de sleeps fixos
- * e acelera a suite (resolve em ms quando o worker é rápido). */
 static void
 run_loop_ms (gint ms)
 {
@@ -113,7 +97,7 @@ wait_for_log (const gchar *substr, gint timeout_ms)
   return log_contains (substr);
 }
 
-/* Acha a row adversarial (prefixo Evil/Caf) — NULL se ausente. */
+
 static GtkListBoxRow *
 find_target_row (QuickSettings *qs)
 {
@@ -150,8 +134,7 @@ wait_for_target_row (QuickSettings *qs, gint timeout_ms)
   return find_target_row (qs);
 }
 
-/* Monta página, carrega lista, ativa a linha do SSID dado, espera o
- * connect completar e devolve o log de argv. */
+
 static gchar *
 connect_row (const gchar *ssid_line, const gchar *marker)
 {
@@ -169,8 +152,8 @@ connect_row (const gchar *ssid_line, const gchar *marker)
   qs->popup = gtk_window_new (GTK_WINDOW_TOPLEVEL);
   qs->stack = gtk_stack_new ();
   wifi_build_page (qs->stack, qs, &back);
-  /* O mini-tile vive fora da página (fachada qs-net); o fluxo show/update
-   * toca nele — widgets reais nunca mapeados bastam. */
+
+
   qs->wifi_tile = gtk_button_new ();
   qs->wifi_sub = gtk_label_new ("");
   qs->wifi_switch = gtk_switch_new ();
@@ -182,7 +165,7 @@ connect_row (const gchar *ssid_line, const gchar *marker)
   g_signal_emit_by_name (qs->wifi_list, "row-activated", target);
 
   g_assert_true (wait_for_log ("device wifi connect", 10000));
-  /* Settle: dá tempo do idle pós-connect (reload) antes do free. */
+
   run_loop_ms (1000);
   g_main_loop_unref (loop);
 
@@ -192,8 +175,7 @@ connect_row (const gchar *ssid_line, const gchar *marker)
   return log;
 }
 
-/* SSID com metacaracteres de shell chega ao nmcli dentro de aspas
- * simples — e o payload nunca executa. */
+
 static void
 test_connect_quotes_ssid (void)
 {
@@ -207,14 +189,14 @@ test_connect_quotes_ssid (void)
     }
   g_remove ("/tmp/qs-sec-wifi");
   log = connect_row (line, "/tmp/qs-sec-wifi");
-  /* argc=4 prova o quoting: o SSID inteiro chegou como UM argv ao nmcli
-   * (sem aspas o shell o quebraria em vários). */
+
+
   g_assert_nonnull (g_strstr_len (log, -1, "argc=4 cmd=device wifi connect Evil"));
   g_assert_false (g_file_test ("/tmp/qs-sec-wifi", G_FILE_TEST_EXISTS));
   g_free (log);
 }
 
-/* Espaços, $() e backticks também vão quotados. */
+
 static void
 test_connect_quotes_specials (void)
 {
@@ -233,7 +215,7 @@ test_connect_quotes_specials (void)
   g_free (log);
 }
 
-/* Scan emite o comando fixo de rescan (sem interpolação). */
+
 static void
 test_rescan_fixed_command (void)
 {

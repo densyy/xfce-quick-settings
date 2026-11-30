@@ -1,7 +1,4 @@
 #!/bin/sh
-# Gate de lint: cppcheck + fanalyzer + clang-tidy + grep-gates.
-# Falha (exit != 0) se qualquer gate achar algo. Pula (com aviso) só
-# ferramenta ausente na máquina.
 set -eu
 cd "$(dirname "$0")/.."
 
@@ -13,10 +10,6 @@ PKGS="gtk+-3.0 libxfce4panel-2.0 libxfce4ui-2 libxfce4util-1.0 sqlite3"
 CFLAGS="$(pkg-config --cflags $PKGS)"
 LIBS="$(pkg-config --libs $PKGS) -lsqlite3"
 
-# 1. cppcheck (usa técnica local sem root quando disponível).
-# Em tests/, syntaxError é suprimido: o cppcheck não entende as macros
-# g_assert_cmp* do GLib (operador nu como argumento); erro de sintaxe real
-# nos testes já é pego pela compilação com -Werror.
 if [ -x /tmp/tools/usr/bin/cppcheck ] && [ -d /tmp/ccroot/usr/share ]; then
   unshare -rm bash -c 'export LD_LIBRARY_PATH=/tmp/tools/usr/lib; mount --bind /tmp/ccroot/usr/share /usr/share 2>/dev/null || exit 9; /tmp/tools/usr/bin/cppcheck --enable=warning,performance,portability --std=c11 -q src/ > /tmp/qs-lint-cppcheck-src.log 2>&1; /tmp/tools/usr/bin/cppcheck --enable=warning,performance,portability --std=c11 --suppress=syntaxError -q tests/ > /tmp/qs-lint-cppcheck-tests.log 2>&1; cat /tmp/qs-lint-cppcheck-src.log /tmp/qs-lint-cppcheck-tests.log > /tmp/qs-lint-cppcheck.log'
   n="$(grep -cE ':[0-9]+:[0-9]+: (error|warning|style|performance|portability)' /tmp/qs-lint-cppcheck.log || true)"
@@ -30,7 +23,6 @@ else
   echo "LINT-SKIP: cppcheck ausente"
 fi
 
-# 2. gcc -fanalyzer (mesmas flags do build oficial)
 if gcc -fanalyzer -Wall -Wextra -Wconversion -g -std=gnu11 -fPIC -O2 -shared \
     -D_FORTIFY_SOURCE=3 -o /tmp/qs-lint-fa.so src/*.c -Isrc \
     $CFLAGS $LIBS > /tmp/qs-lint-fa.log 2>&1; then
@@ -40,7 +32,6 @@ else
   bad "fanalyzer: compilação falhou (ver /tmp/qs-lint-fa.log)"
 fi
 
-# 3. clang-tidy (bugprone + analyzer; só contam hits em arquivos próprios)
 if command -v clang-tidy >/dev/null 2>&1; then
   export LD_LIBRARY_PATH="/tmp/tools/usr/lib${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
   : > /tmp/qs-lint-tidy.log
@@ -54,7 +45,6 @@ else
   echo "LINT-SKIP: clang-tidy ausente"
 fi
 
-# 4. grep-gates (higiene)
 if grep -rn "$(printf '\t')" src/ tests/ --include='*.c' --include='*.h' --include='*.sh' | grep -q .; then
   bad "tabs encontrados em src/ ou tests/"
 else

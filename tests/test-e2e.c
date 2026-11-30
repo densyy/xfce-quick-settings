@@ -1,13 +1,3 @@
-/* test-e2e.c — testes end-to-end por domínio (grupo E2E).
- *
- * Dirige a UI real (builders públicos) via sinais GTK com fakes no PATH e
- * valida os comandos externos gerados (argv.log) + efeitos na UI:
- * wifi toggle/connect, bt power/toggle-info, áudio vol/sink, brilho,
- * nightlight, sessão logout, display mode/scale, notify clear.
- * Power tile já coberto em test-lifecycle.c.
- *
- * Precisa de display (widgets reais nunca mapeados): pula sem display.
- */
 #include <glib.h>
 #include <glib/gstdio.h>
 #include <gtk/gtk.h>
@@ -64,7 +54,6 @@ skip_no_display (void)
   return FALSE;
 }
 
-/* --- fake nmcli por teste (lista configurável + log de argv) --- */
 
 static void
 write_nmcli_fake (const gchar *dir)
@@ -148,7 +137,6 @@ find_button_by_action (GtkWidget *root, const gchar *action)
   return NULL;
 }
 
-/* --- wifi toggle --- */
 
 static void
 test_e2e_wifi_toggle (void)
@@ -182,7 +170,6 @@ test_e2e_wifi_toggle (void)
   qs_unref (qs);
 }
 
-/* --- wifi connect (rede aberta) --- */
 
 static void
 test_e2e_wifi_connect (void)
@@ -207,7 +194,7 @@ test_e2e_wifi_connect (void)
   log = g_build_filename (dir, "argv.log", NULL);
   g_setenv ("QS_FAKE_LOG", log, TRUE);
   g_setenv ("QS_FAKE_WIFI_LINE", " :OpenNet:80:--", TRUE);
-  /* Aponta o nmcli para o fake deste teste (como no wifi-security). */
+
   {
     const gchar *old_path = g_getenv ("PATH");
     gchar       *new_path = g_strdup_printf ("%s:%s", dir,
@@ -224,7 +211,7 @@ test_e2e_wifi_connect (void)
   qs->wifi_sub = gtk_label_new ("");
   g_assert_nonnull (qs->wifi_status);
   wifi_show_page (qs);
-  /* Espera a row da rede aberta aparecer. */
+
   {
     gint waited = 0;
 
@@ -252,7 +239,7 @@ test_e2e_wifi_connect (void)
   g_assert_nonnull (row);
   g_signal_emit_by_name (qs->wifi_list, "row-activated", row);
   g_assert_true (wait_for_log (log, "device wifi connect", 10000));
-  /* Quoting: SSID vai como argv único (argc>=4, sem split de shell). */
+
   g_assert_true (log_contains (log, "argc=4")
                  || log_contains (log, "argc=5")
                  || log_contains (log, "argc=6"));
@@ -263,7 +250,6 @@ test_e2e_wifi_connect (void)
   qs_unref (qs);
 }
 
-/* --- bt power --- */
 
 static void
 test_e2e_bt_power (void)
@@ -296,7 +282,6 @@ test_e2e_bt_power (void)
   qs_unref (qs);
 }
 
-/* --- bt toggle info --- */
 
 static void
 test_e2e_bt_toggle_info (void)
@@ -330,7 +315,7 @@ test_e2e_bt_toggle_info (void)
   g_object_set_data (G_OBJECT (row), "qs-name", (gpointer) "TestDevice");
   g_signal_emit_by_name (qs->bt_list, "row-activated", row);
   g_assert_true (wait_for_log (log, "info AA:BB:CC:DD:EE:FF", 10000));
-  /* Deixa a cadeia async (info → próximo passo) assentar antes do free. */
+
   run_loop_ms (1500);
 
   g_free (log);
@@ -338,7 +323,6 @@ test_e2e_bt_toggle_info (void)
   qs_unref (qs);
 }
 
-/* --- áudio: slider de volume --- */
 
 static void
 test_e2e_audio_volume (void)
@@ -370,7 +354,6 @@ test_e2e_audio_volume (void)
   qs_unref (qs);
 }
 
-/* --- áudio: troca de sink --- */
 
 static void
 test_e2e_audio_sink (void)
@@ -394,8 +377,8 @@ test_e2e_audio_sink (void)
   box = gtk_box_new (GTK_ORIENTATION_VERTICAL, 0);
   stack = gtk_stack_new ();
   audio_build_section (box, stack, qs);
-  /* Backend field mirrors post-refresh state (probe itself is covered in
-   * test-audio.c); without it set_default_sink takes neither branch. */
+
+
   qs->audio_backend = AUDIO_PACTL;
   gtk_combo_box_text_append (GTK_COMBO_BOX_TEXT (qs->sink_combo), "test-sink", "Test Sink");
   gtk_combo_box_set_active_id (GTK_COMBO_BOX (qs->sink_combo), "test-sink");
@@ -407,7 +390,6 @@ test_e2e_audio_sink (void)
   qs_unref (qs);
 }
 
-/* --- brilho: slider --- */
 
 static void
 test_e2e_brightness_slider (void)
@@ -441,7 +423,6 @@ test_e2e_brightness_slider (void)
   qs_unref (qs);
 }
 
-/* --- nightlight: preset 6500K --- */
 
 static void
 test_e2e_nightlight_preset (void)
@@ -511,7 +492,6 @@ test_e2e_nightlight_preset (void)
   qs_unref (qs);
 }
 
-/* --- sessão: logout --- */
 
 static void
 test_e2e_session_logout (void)
@@ -570,7 +550,6 @@ wait_for_combo_id (GtkComboBox *combo, const gchar *id, gint timeout_ms)
   }
 }
 
-/* --- display: troca de modo --- */
 
 static void
 test_e2e_display_mode (void)
@@ -594,12 +573,12 @@ test_e2e_display_mode (void)
   box = gtk_box_new (GTK_ORIENTATION_VERTICAL, 0);
   stack = gtk_stack_new ();
   display_build_section (box, stack, qs);
-  /* espera o probe preencher (mon = primeiro = HDMI-1) */
-    display_refresh_tile (qs); /* dispara o probe async (xrandr --query) */
+
+    display_refresh_tile (qs);
 g_assert_true (wait_for_combo_id (GTK_COMBO_BOX (qs->mon_combo), "HDMI-1", 10000));
   gtk_widget_set_sensitive (qs->mon_combo, TRUE);
   gtk_widget_set_sensitive (qs->mode_combo, TRUE);
-  /* troca de monitor (usa o dump em cache, sem wipe) e depois de modo */
+
   g_assert_true (gtk_combo_box_set_active_id (GTK_COMBO_BOX (qs->mon_combo), "DP-1"));
   run_loop_ms (500);
   gtk_widget_set_sensitive (qs->mode_combo, TRUE);
@@ -611,7 +590,6 @@ g_assert_true (wait_for_combo_id (GTK_COMBO_BOX (qs->mon_combo), "HDMI-1", 10000
   qs_unref (qs);
 }
 
-/* --- display: troca de escala --- */
 
 static void
 test_e2e_display_scale (void)
@@ -635,7 +613,7 @@ test_e2e_display_scale (void)
   box = gtk_box_new (GTK_ORIENTATION_VERTICAL, 0);
   stack = gtk_stack_new ();
   display_build_section (box, stack, qs);
-    display_refresh_tile (qs); /* dispara o probe async (xrandr --query) */
+    display_refresh_tile (qs);
 g_assert_true (wait_for_combo_id (GTK_COMBO_BOX (qs->mon_combo), "HDMI-1", 10000));
   gtk_widget_set_sensitive (qs->mon_combo, TRUE);
   gtk_widget_set_sensitive (qs->scale_combo, TRUE);
@@ -651,7 +629,6 @@ g_assert_true (wait_for_combo_id (GTK_COMBO_BOX (qs->mon_combo), "HDMI-1", 10000
   qs_unref (qs);
 }
 
-/* --- notify: clear --- */
 
 static void
 test_e2e_notify_clear (void)
@@ -704,9 +681,9 @@ test_e2e_notify_clear (void)
   stack = gtk_stack_new ();
   qs->stack = stack;
   notify_build_section (box, stack, qs);
-  gtk_widget_show_all (stack); /* visibilidade: get_visible_child_name exige filho visivel */
+  gtk_widget_show_all (stack);
   gtk_stack_set_visible_child_name (GTK_STACK (stack), "notices");
-  /* Espera as rows aparecerem. */
+
   while (waited < 10000 && n == 0)
     {
       GList *kids = gtk_container_get_children (GTK_CONTAINER (qs->notify_list));
@@ -744,12 +721,12 @@ main (int argc, char **argv)
   g_test_init (&argc, &argv, NULL);
   tmp_root = g_dir_make_tmp ("qs-test-e2e-XXXXXX", NULL);
   g_assert_nonnull (tmp_root);
-  /* XDG antes do gtk_init (GLib cacheia os dirs no primeiro uso). */
+
   g_setenv ("XDG_CACHE_HOME", tmp_root, TRUE);
   g_setenv ("XDG_DATA_HOME", tmp_root, TRUE);
   have_display = gtk_init_check (NULL, NULL);
 
-  /* PATH com os fakes do repo na frente (prefix, nunca replace). */
+
   cwd = g_get_current_dir ();
   fakebin = g_build_filename (cwd, "tests", "fakebin", NULL);
   old_path = g_strdup (g_getenv ("PATH"));

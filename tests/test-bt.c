@@ -1,4 +1,3 @@
-/* Testes do grupo 4: qs-bt-backend (helpers puros + fake bluetoothctl via PATH). */
 #include <string.h>
 
 #include <gio/gio.h>
@@ -128,7 +127,7 @@ test_list (void)
   g_list_free_full (devs, bt_device_free);
   pop_path ();
 
-  /* Furos sem nome (base + listados filtrados): só o válido sobrevive. */
+
   push_fakebin ();
   g_setenv ("QS_FAKE_BT_DEVICES",
             "Device AA:BB:CC:DD:EE:11\n"
@@ -191,7 +190,7 @@ test_set_powered (void)
   push_fakebin ();
   g_setenv ("QS_FAKE_LOG", log, TRUE);
   g_remove (log);
-  /* spawn é assíncrono: espera até ~2s pelo log do fake. */
+
   bt_set_powered (TRUE);
   for (i = 0; i < 40 && !seen; i++)
     {
@@ -462,7 +461,7 @@ test_mac_alias_any_sep (void)
   g_unsetenv ("QS_FAKE_BT_CONNECTED");
   pop_path ();
 
-  /* O gate de spawn continua estrito: separador amplo nunca vira MAC. */
+
   g_assert_true (bt_mac_is_valid ("AA:BB:CC:DD:EE:FF"));
   g_assert_false (bt_mac_is_valid ("AA;BB;CC;DD;EE;FF"));
   g_assert_false (bt_mac_is_valid ("AA_BB_CC_DD_EE_FF"));
@@ -492,7 +491,7 @@ test_pair_fail (void)
   g_free (output);
   g_unsetenv ("QS_FAKE_BT_PAIR_FAIL");
 
-  /* Em stderr o run_command descarta o texto: prova pelo log do verbo. */
+
   g_setenv ("QS_FAKE_BT_PAIR_FAIL", "2", TRUE);
   output = run_command ("bluetoothctl --timeout 1 pair 11:22:33:44:55:66");
   g_assert_true (output == NULL || strstr (output, "successful") == NULL);
@@ -605,7 +604,7 @@ test_page_dict_match (void)
   GVariant *dict = bt_helper_page_dict (TRUE, TRUE);
   BtSignalMatch m;
 
-  /* A chave extra Paired nao quebra o casamento de Connected. */
+
   m = bt_signal_event_matches ("/org/bluez/hci0/dev_11_22_33_44_55_66",
                                "11:22:33:44:55:66", dict);
   g_assert_cmpint (m, ==, BT_SIGNAL_CONNECTED_TRUE);
@@ -717,7 +716,7 @@ test_page_properties_emit (void)
   g_free (emit_last_path);
   emit_last_path = NULL;
 
-  /* NULL-safe: nada acontece e nada aborta. */
+
   bt_helper_emit_page_properties (NULL, "11:22:33:44:55:66", TRUE, TRUE);
   watch = bt_signal_watch_new_for_test (page_emit_cb, NULL);
   g_assert_nonnull (watch);
@@ -1102,7 +1101,7 @@ test_alias_utf8_controls (void)
 {
   gchar *cmd;
 
-  /* UTF-8 invalido: rejeitado em qualquer posicao. */
+
   g_assert_false (bt_alias_is_valid ("Fone" "\xFF" "\xFE"));
   g_assert_false (bt_alias_is_valid ("\x80" "abc"));
   g_assert_false (bt_alias_is_valid ("abc" "\xC3"));
@@ -1110,7 +1109,7 @@ test_alias_utf8_controls (void)
   g_assert_null (bt_build_rename_command ("11:22:33:44:55:66",
                                          "Fone" "\xFF"));
 
-  /* Controles ASCII: todos rejeitados, sem excecao para tab. */
+
   g_assert_false (bt_alias_is_valid ("Fone\x01Novo"));
   g_assert_false (bt_alias_is_valid ("Fone\x07Novo"));
   g_assert_false (bt_alias_is_valid ("com\ttab"));
@@ -1123,7 +1122,7 @@ test_alias_utf8_controls (void)
   g_assert_null (bt_build_rename_command ("11:22:33:44:55:66",
                                          "tab\there"));
 
-  /* Nomes legitimos: espacos, acentos e CJK passam. */
+
   g_assert_true (bt_alias_is_valid ("GM2 Pro"));
   g_assert_true (bt_alias_is_valid ("Fone Novo"));
   g_assert_true (bt_alias_is_valid ("Caf\xC3\xA9 M\xC3\xBCnchner"));
@@ -1139,7 +1138,7 @@ test_alias_utf8_controls (void)
   g_assert_nonnull (cmd);
   g_free (cmd);
 
-  /* Alias invalido nunca dispara spawn: nem D-Bus nem fallback. */
+
   push_fakebin ();
   {
     const gchar *log = "/tmp/qs-test-bt-rename-utf8.log";

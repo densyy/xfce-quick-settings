@@ -1,13 +1,3 @@
-/* test-pure-gaps.c — lacunas headless dos backends/DATA puros (N-001/D-006).
- *
- * Cobre ramos sem teste em qs-sysmon-data.c (filtro de FS rede/loop/fuse,
- * dedup de bind mounts, swaps só-cabeçalho, unescape vazio), em
- * qs-monitor-data.c (snapshot NULL, header --off, current via '*', linha
- * perdida, primeiro '*' vence, modos/validadores), em qs-wifi-backend.c
- * (sinal inválido, SSID com escape, duplicata fraca, saída vazia) e em
- * qs-bt-backend.c (ferramenta ausente, classificação de erro). Nenhum
- * binário real é executado: seams QS_SYSMON_* e PATH vazio. Sem display.
- */
 #include <string.h>
 
 #include <glib.h>
@@ -83,7 +73,6 @@ find_disk (GPtrArray   *disks,
   return NULL;
 }
 
-/* --- sysmon: filtro de filesystems --- */
 
 static void
 test_sysmon_skip_network_fs (void)
@@ -208,7 +197,6 @@ test_unescape_edge (void)
   g_free (slash);
 }
 
-/* --- monitor-data: ramos do snapshot --- */
 
 static void
 test_snap_null (void)
@@ -323,7 +311,6 @@ test_validators_edge (void)
   g_assert_false (valid_monitor_shared ("HDMI@1"));
 }
 
-/* --- wifi-backend: ramos do parse --- */
 
 static void
 test_wifi_invalid_signal (void)
@@ -374,11 +361,10 @@ test_wifi_empty_output (void)
 {
   GList *nets = parse_wifi_list ("");
 
-  /* Linha vazia é pulada e nada é acumulado: sem dados, sem lista. */
+
   g_assert_null (nets);
 }
 
-/* --- bt-backend: ferramenta ausente + classificação --- */
 
 static void
 test_bt_no_tool (void)

@@ -205,15 +205,12 @@ build_device_page (const gchar *title,
   return page;
 }
 
-/* Reentrancy guard for clear_list_box: destroying rows can synchronously
- * emit list signals whose handlers refill the list (see bt_filling in
- * qs-net.c). A nested clear must not destroy rows out from under the
- * outer emission, so it unparents its snapshot now and destroys it idle. */
+
 static gboolean ui_clearing = FALSE;
 
 typedef struct
 {
-  GList *widgets; /* GtkWidget*, each g_object_ref'd */
+  GList *widgets;
 } UiClearIdle;
 
 static gboolean
@@ -249,8 +246,7 @@ clear_list_box (GtkWidget *list)
     {
       UiClearIdle *c = g_new0 (UiClearIdle, 1);
 
-      /* Unparent now so the refill sees an empty list; the actual
-       * destroy runs after the current signal emission unwinds. */
+
       for (l = children; l != NULL; l = l->next)
         {
           g_object_ref (l->data);
@@ -302,8 +298,7 @@ make_placeholder_row (const gchar *text)
   return row;
 }
 
-/* Shim: the stylesheet lives in qs-theme.c (SRP). Kept so existing
- * callers (qs-plugin.c) don't churn. */
+
 void
 ui_load_css (void)
 {

@@ -1,4 +1,3 @@
-/* Testes do grupo 2: run_command_async (GSubprocess + watchdog, com main loop). */
 #include <glib.h>
 
 #include "qs-util.h"
@@ -39,7 +38,7 @@ async_on_done (const gchar *output,
   g_main_loop_quit (async_loop);
 }
 
-/* Roda cmd e espera done (rede de segurança de 20s contra hang). */
+
 static void
 async_run (const gchar *cmdline, AsyncCap *c)
 {
@@ -74,8 +73,7 @@ test_async_missing (void)
 {
   AsyncCap c = { NULL, NULL, TRUE, 0 };
 
-  /* binário inexistente: done exatamente 1x com ok=FALSE (regressão do
-   * bug do launch inline antes do main_loop_run). */
+
   async_run ("definitely-not-a-real-binary-xyz --foo", &c);
   g_assert_cmpint (c.calls, ==, 1);
   g_assert_false (c.ok);
@@ -90,7 +88,7 @@ test_async_watchdog (void)
   GTimer  *t = g_timer_new ();
   gdouble  elapsed;
 
-  /* sleep 30 deve ser cancelado pelo watchdog de 5s (QS_ASYNC_TIMEOUT_SECONDS). */
+
   g_timer_start (t);
   async_run ("sleep 30", &c);
   elapsed = g_timer_elapsed (t, NULL);
@@ -107,7 +105,7 @@ test_async_null (void)
 {
   AsyncCap c = { NULL, NULL, FALSE, 0 };
 
-  /* NULL cmdline/done = no-op imediato, sem crash e sem callback. */
+
   run_command_async (NULL, async_on_done, &c);
   run_command_async ("printf hi", NULL, NULL);
   g_assert_cmpint (c.calls, ==, 0);
@@ -131,7 +129,7 @@ test_async_exit_ignored (void)
 {
   AsyncCap c = { NULL, NULL, FALSE, 0 };
 
-  /* exit code != 0 NÃO é erro: ok=TRUE se spawn+communicate funcionaram. */
+
   async_run ("ls /definitely-not-here-xyz", &c);
   g_assert_cmpint (c.calls, ==, 1);
   g_assert_true (c.ok);

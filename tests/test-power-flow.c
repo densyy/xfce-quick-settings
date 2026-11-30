@@ -1,13 +1,3 @@
-/* test-power-flow.c — fluxo da página Battery (qs-power.c).
- *
- * Cobre upower fake (sucesso, sem bateria, falha de -e e de -i), fallback
- * sysfs (diretório real /sys/class/power_supply, só leitura, e raízes
- * temporárias via QS_POWER_SUPPLY_DIR), estados charging/fully-charged/empty,
- * power_tick (dead/continue), guarda de loading e hide do popup parando o
- * timer. NUNCA chama upower real: o PATH aponta para tests/fakebin.
- *
- * Precisa de display (widgets reais nunca mapeados): pula sem display.
- */
 #include <glib.h>
 #include <glib/gstdio.h>
 #include <gtk/gtk.h>
@@ -81,14 +71,14 @@ skip_no_display (void)
   return FALSE;
 }
 
-/* PATH normal do teste: fakes do repo na frente (upower falso). */
+
 static void
 path_use_fake (void)
 {
   g_setenv ("PATH", fake_path, TRUE);
 }
 
-/* PATH sem upower (dir temporário vazio): força o fallback sysfs. */
+
 static void
 path_use_empty (void)
 {
@@ -122,8 +112,7 @@ fixture_init (PowerFixture *f)
   power_build_section (f->box, f->qs);
 }
 
-/* Drena async pendente antes de destruir (callback não pode tocar em
- * widget morto) e cancela o timer. */
+
 static void
 fixture_clear (PowerFixture *f)
 {
@@ -158,7 +147,7 @@ assert_power_none (PowerFixture *f)
   g_assert_cmpuint (f->qs->power_timer, ==, 0);
 }
 
-/* Confere "NN%" (sem sinal, dentro de 0..100). */
+
 static void
 assert_percent_label (GtkWidget *label, gint expected)
 {
@@ -198,7 +187,6 @@ real_supply_has_battery (void)
   return found;
 }
 
-/* --- casos upower (fakebin) --- */
 
 static void
 test_flow_discharging_timer_hide (void)
@@ -226,13 +214,13 @@ test_flow_discharging_timer_hide (void)
   timer = f.qs->power_timer;
   g_assert_cmpuint (timer, !=, 0);
 
-  /* power_start repetido não duplica o timer (loading reabre apos o done). */
+
   power_start (f.qs);
   run_loop_ms (1200);
   g_assert_cmpuint (f.qs->power_timer, ==, timer);
   assert_percent_label (f.qs->bat_label, 42);
 
-  /* hide do popup para o timer; power_stop é idempotente. */
+
   g_signal_emit_by_name (f.popup, "hide");
   g_assert_cmpuint (f.qs->power_timer, ==, 0);
   power_stop (f.qs);
@@ -329,8 +317,7 @@ test_flow_detail_fail (void)
   fixture_clear (&f);
 }
 
-/* upower existe mas o exec falha (interprete inexistente): -e retorna
- * ok=FALSE no run_command_async, sem tocar em binário real. */
+
 static void
 test_flow_spawn_fail (void)
 {
@@ -362,7 +349,7 @@ test_flow_spawn_fail (void)
   g_free (dir);
 }
 
-/* Guarda de loading: refresh com a flag ligada não spawna de novo. */
+
 static void
 test_flow_loading_guard (void)
 {
@@ -382,7 +369,7 @@ test_flow_loading_guard (void)
                    "—");
   g_object_set_data (G_OBJECT (f.popup), "qs-power-loading", NULL);
 
-  /* popup NULL: refresh segue (sem flag) e o done atualiza os widgets. */
+
   f.qs->popup = NULL;
   power_refresh (f.qs);
   run_loop_ms (1200);
@@ -392,7 +379,7 @@ test_flow_loading_guard (void)
   fixture_clear (&f);
 }
 
-/* Callback async com qs já morto: solta a ref sem tocar em widget. */
+
 static void
 test_flow_async_dead (void)
 {
@@ -414,10 +401,7 @@ test_flow_async_dead (void)
   fixture_clear (&f);
 }
 
-/* --- fallback sysfs --- */
 
-/* Raiz real /sys/class/power_supply: só leitura. O resultado depende da
- * máquina (com/sem bateria) e as duas formas são válidas. */
 static void
 test_flow_sysfs_real (void)
 {
@@ -527,7 +511,7 @@ test_flow_sysfs_fake_no_battery (void)
   assert_power_none (&f);
   fixture_clear (&f);
 
-  /* capacity inválida: a bateria existe mas o parse falha => sem bateria. */
+
   write_supply_file (root, "BAT0", "type", "Battery\n");
   write_supply_file (root, "BAT0", "capacity", "junk\n");
   fixture_init (&f);
@@ -563,7 +547,7 @@ test_flow_sysfs_fake_status_missing (void)
   assert_icon (f.qs->bat_icon, "battery-good-symbolic");
   fixture_clear (&f);
 
-  /* diretório inexistente: g_dir_open falha => sem bateria. */
+
   {
     gchar *missing = g_build_filename (root, "missing", NULL);
 
@@ -580,7 +564,6 @@ test_flow_sysfs_fake_status_missing (void)
   g_free (root);
 }
 
-/* --- power_tick --- */
 
 static void
 test_flow_tick_dead (void)
@@ -610,12 +593,12 @@ test_flow_tick_continue (void)
   g_setenv ("QS_POWER_SUPPLY_DIR", root, TRUE);
   fixture_init (&f);
 
-  /* sysfs síncrono: o tick lê na hora e rearma. */
+
   g_assert_true (power_tick (f.qs));
   assert_percent_label (f.qs->bat_label, 88);
   fixture_clear (&f);
 
-  /* upower async: o tick agenda o refresh e segue. */
+
   path_use_fake ();
   clear_power_env ();
   fixture_init (&f);
@@ -636,7 +619,7 @@ main (int argc, char **argv)
   g_test_init (&argc, &argv, NULL);
   tmp_root = g_dir_make_tmp ("qs-test-power-flow-XXXXXX", NULL);
   g_assert_nonnull (tmp_root);
-  /* XDG antes do gtk_init (GLib cacheia os dirs no primeiro uso). */
+
   g_setenv ("XDG_CACHE_HOME", tmp_root, TRUE);
   g_setenv ("XDG_DATA_HOME", tmp_root, TRUE);
   have_display = gtk_init_check (NULL, NULL);

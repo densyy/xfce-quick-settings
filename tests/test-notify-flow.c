@@ -1,12 +1,3 @@
-/* test-notify-flow.c — fluxo da página de notificações (grupo NOTIFY).
- *
- * Dirige a UI real de notify_build_section: linhas expansíveis, contagem
- * do tile, clear, debounce de 500ms, polling de 3s, navegação e teardown.
- * O banco sqlite real fica em XDG_CACHE_HOME/xfce4/notifyd/log.sqlite.
- *
- * Precisa de display para GTK; a janela é GtkOffscreenWindow, portanto
- * nunca é mapeada. Sem display os casos dão skip.
- */
 #include <glib.h>
 #include <glib/gstdio.h>
 #include <gtk/gtk.h>
@@ -98,7 +89,7 @@ skip_no_display (void)
   return FALSE;
 }
 
-/* gtk_widget_get_tooltip_text devolve string nova: liberar apos comparar. */
+
 static void
 assert_tooltip (GtkWidget   *widget,
                 const gchar *expected)
@@ -109,7 +100,6 @@ assert_tooltip (GtkWidget   *widget,
   g_free (tip);
 }
 
-/* --- sqlite de notificações no caminho usado pelo módulo --- */
 
 static sqlite3 *
 db_create (void)
@@ -156,8 +146,7 @@ db_insert (sqlite3     *db,
   sqlite3_finalize (stmt);
 }
 
-/* Mtime em segundos: força um valor novo por commit para o fast-path
- * de stat ver a mudança mesmo quando o tamanho do sqlite não muda. */
+
 static void
 db_bump_mtime (void)
 {
@@ -178,7 +167,6 @@ db_close (sqlite3 *db)
   db_bump_mtime ();
 }
 
-/* --- fixture de UI --- */
 
 static GtkWidget *
 first_child (GtkWidget *widget)
@@ -352,7 +340,6 @@ emit_monitor_changed (Fixture *f)
   g_free (path);
 }
 
-/* --- linhas e navegação --- */
 
 static void
 test_rows_and_navigation (void)
@@ -381,28 +368,28 @@ test_rows_and_navigation (void)
   g_assert_cmpstr (gtk_label_get_text (GTK_LABEL (f.qs->notify_sub)), ==, "4");
   g_assert_true (gtk_widget_get_sensitive (f.qs->notify_clear));
 
-  /* body vazio: título cai para "Notification" e a linha não expande. */
+
   row = find_row (f.qs->notify_list, "");
   g_assert_nonnull (row);
   g_assert_cmpstr (row_title (row), ==, "Notification");
   g_assert_null (row_body (row));
   click_row (row, GDK_BUTTON_PRIMARY);
 
-  /* app sem summary/body: preview é o app e não é expandível. */
+
   row = find_row (f.qs->notify_list, "OnlyApp");
   g_assert_nonnull (row);
   g_assert_cmpstr (row_title (row), ==, "OnlyApp");
   g_assert_null (row_body (row));
   click_row (row, GDK_BUTTON_PRIMARY);
 
-  /* summary vazio + body: título é o app e o preview é só o body. */
+
   row = find_row (f.qs->notify_list, "Raw body");
   g_assert_nonnull (row);
   g_assert_cmpstr (row_title (row), ==, "BodyApp");
   g_assert_nonnull (row_body (row));
   g_assert_true (gtk_list_box_row_get_activatable (GTK_LIST_BOX_ROW (row)));
 
-  /* linha completa: preview "app • body", expande/recolhe só no primário. */
+
   row = find_row (f.qs->notify_list, "App \342\200\242 Body");
   g_assert_nonnull (row);
   g_assert_cmpstr (row_title (row), ==, "Sum");
@@ -440,12 +427,12 @@ test_rows_and_navigation (void)
                    ==, 0);
   g_assert_cmpint (gtk_label_get_lines (GTK_LABEL (body)), ==, 1);
 
-  /* voltar atualiza o tile e retorna para a página principal. */
+
   g_signal_emit_by_name (f.back, "clicked");
   g_assert_cmpstr (gtk_stack_get_visible_child_name (GTK_STACK (f.stack)),
                    ==, "main");
 
-  /* clear: apaga o sqlite, mostra placeholder e zera o subtítulo. */
+
   g_signal_emit_by_name (f.tile, "clicked");
   g_signal_emit_by_name (f.qs->notify_clear, "clicked");
   g_assert_cmpuint (list_count (f.qs->notify_list), ==, 1);
@@ -462,7 +449,6 @@ test_rows_and_navigation (void)
   fixture_destroy (&f);
 }
 
-/* --- debounce visível/oculto/morto --- */
 
 static void
 test_debounce_visible (void)
@@ -484,7 +470,7 @@ test_debounce_visible (void)
   g_assert_cmpuint (list_count (f.qs->notify_list), ==, 1);
   g_assert_cmpuint (timer_id (f.popup, POLL_KEY), !=, 0);
 
-  /* Duas mudanças no diretório coalescem em um único timeout de 500ms. */
+
   {
     gchar *path = notify_db_path ();
 
@@ -504,7 +490,7 @@ test_debounce_visible (void)
   g_assert_cmpuint (timer_id (f.popup, DEB_KEY), ==, 0);
   g_assert_cmpuint (list_count (f.qs->notify_list), ==, 2);
 
-  /* Hide cancela o debounce pendente e o poll. */
+
   {
     gchar *path = notify_db_path ();
 
@@ -521,7 +507,7 @@ test_debounce_visible (void)
   run_loop_ms (650);
   g_assert_cmpuint (list_count (f.qs->notify_list), ==, 2);
 
-  /* Visível, mas oculto antes do disparo: refresh_visible é no-op. */
+
   gtk_widget_show_all (f.popup);
   gtk_stack_set_visible_child_name (GTK_STACK (f.stack), "notices");
   {
@@ -549,7 +535,7 @@ test_debounce_visible (void)
   g_assert_cmpuint (timer_id (f.popup, DEB_KEY), ==, 0);
   g_assert_cmpuint (list_count (f.qs->notify_list), ==, 2);
 
-  /* Dead antes do disparo: refresh_visible também é no-op. */
+
   gtk_widget_show_all (f.popup);
   gtk_stack_set_visible_child_name (GTK_STACK (f.stack), "notices");
   {
@@ -571,7 +557,6 @@ test_debounce_visible (void)
   fixture_destroy (&f);
 }
 
-/* --- polling de 3s --- */
 
 static void
 test_poll_cycle (void)
@@ -593,12 +578,11 @@ test_poll_cycle (void)
   first = timer_id (f->popup, POLL_KEY);
   g_assert_cmpuint (first, !=, 0);
 
-  /* show de novo não duplica o timer. */
+
   g_signal_emit_by_name (f->popup, "show");
   g_assert_cmpuint (timer_id (f->popup, POLL_KEY), ==, first);
 
-  /* tick após ~3s atualiza lista/tile e mantém o poll. O monitor do
-   * diretório fica bloqueado para o rebuild vir só do tick. */
+
   {
     GFileMonitor *mon = g_object_get_data (G_OBJECT (f->popup), MON_KEY);
     guint         sid = g_signal_lookup ("changed", G_TYPE_FILE_MONITOR);
@@ -621,17 +605,17 @@ test_poll_cycle (void)
   wait_label (f->qs->notify_sub, "2", 1000);
   g_assert_cmpstr (gtk_label_get_text (GTK_LABEL (f->qs->notify_sub)), ==, "2");
 
-  /* sair da página para o poll; voltar religa. */
+
   gtk_stack_set_visible_child_name (GTK_STACK (f->stack), "main");
   g_assert_cmpuint (timer_id (f->popup, POLL_KEY), ==, 0);
   gtk_stack_set_visible_child_name (GTK_STACK (f->stack), "notices");
   g_assert_cmpuint (timer_id (f->popup, POLL_KEY), !=, 0);
 
-  /* hide para o poll. */
+
   gtk_widget_hide (f->popup);
   g_assert_cmpuint (timer_id (f->popup, POLL_KEY), ==, 0);
 
-  /* popup morto não inicia poll, mesmo com a página certa visível. */
+
   f->qs->dead = TRUE;
   gtk_widget_show_all (f->popup);
   g_assert_cmpuint (timer_id (f->popup, POLL_KEY), ==, 0);
@@ -639,19 +623,19 @@ test_poll_cycle (void)
   gtk_widget_hide (f->popup);
   g_assert_cmpuint (timer_id (f->popup, POLL_KEY), ==, 0);
 
-  /* popup invisível não inicia poll ao entrar na página. */
+
   gtk_stack_set_visible_child_name (GTK_STACK (f->stack), "main");
   gtk_stack_set_visible_child_name (GTK_STACK (f->stack), "notices");
   g_assert_cmpuint (timer_id (f->popup, POLL_KEY), ==, 0);
 
-  /* página principal visível também não inicia poll. */
+
   gtk_stack_set_visible_child_name (GTK_STACK (f->stack), "main");
   gtk_widget_show_all (f->popup);
   g_assert_cmpuint (timer_id (f->popup, POLL_KEY), ==, 0);
   gtk_stack_set_visible_child_name (GTK_STACK (f->stack), "notices");
   g_assert_cmpuint (timer_id (f->popup, POLL_KEY), !=, 0);
 
-  /* destroy com poll e debounce ativos cancela tudo. */
+
   g_assert_cmpuint (timer_id (f->popup, POLL_KEY), !=, 0);
   emit_monitor_changed (f);
   g_assert_cmpuint (timer_id (f->popup, DEB_KEY), !=, 0);
@@ -660,7 +644,6 @@ test_poll_cycle (void)
   g_free (f);
 }
 
-/* --- cache do tile e transições de lista --- */
 
 static void
 test_fill_changed_edges (void)
@@ -686,14 +669,14 @@ test_fill_changed_edges (void)
   g_assert_cmpstr (gtk_label_get_text (GTK_LABEL (f.qs->notify_sub)), ==, "3");
   before = row_at (f.qs->notify_list, 0);
 
-  /* stat igual e lista sincronizada: fast-path sem rebuild. */
+
   g_signal_emit_by_name (f.tile, "clicked");
   after = row_at (f.qs->notify_list, 0);
   g_assert_true (before == after);
   notify_update_tile (f.qs);
   notify_update_tile (f.qs);
 
-  /* count/max iguais mas mtime diferente: atualiza só o tile. */
+
   path = notify_db_path ();
   g_assert_cmpint (sqlite3_open (path, &db), ==, SQLITE_OK);
   g_assert_cmpint (sqlite3_exec (db,
@@ -706,7 +689,7 @@ test_fill_changed_edges (void)
   after = row_at (f.qs->notify_list, 0);
   g_assert_true (before == after);
 
-  /* Probe async atualiza o cache do tile para 4 sem tocar na lista. */
+
   g_assert_cmpint (sqlite3_open (path, &db), ==, SQLITE_OK);
   db_insert (db, "App", "Four", "Body", g_get_real_time ());
   db_close (db);
@@ -715,12 +698,12 @@ test_fill_changed_edges (void)
   g_assert_cmpstr (gtk_label_get_text (GTK_LABEL (f.qs->notify_sub)), ==, "4");
   g_assert_cmpuint (list_count (f.qs->notify_list), ==, 3);
 
-  /* stat igual ao cache mas lista dessincronizada: rebuild sem sqlite. */
+
   g_signal_emit_by_name (f.tile, "clicked");
   g_assert_cmpuint (list_count (f.qs->notify_list), ==, 4);
   g_assert_cmpstr (gtk_label_get_text (GTK_LABEL (f.qs->notify_sub)), ==, "4");
 
-  /* DB sumiu: update_tile pinta o cache stale; lista vira placeholder. */
+
   g_remove (path);
   notify_update_tile (f.qs);
   g_assert_cmpstr (gtk_label_get_text (GTK_LABEL (f.qs->notify_sub)), ==, "4");
@@ -729,17 +712,17 @@ test_fill_changed_edges (void)
   g_assert_cmpstr (gtk_label_get_text (GTK_LABEL (f.qs->notify_sub)), ==,
                    "Empty");
 
-  /* Arquivo existe mas não é sqlite: assinatura falha com stat válido. */
+
   g_file_set_contents (path, "not a database", -1, NULL);
   g_signal_emit_by_name (f.tile, "clicked");
   g_assert_cmpuint (list_count (f.qs->notify_list), ==, 1);
   g_assert_cmpstr (gtk_label_get_text (GTK_LABEL (f.qs->notify_sub)), ==,
                    "Empty");
-  /* Mesmo stat e lista vazia: volta ao fast-path. */
+
   g_signal_emit_by_name (f.tile, "clicked");
   g_assert_cmpuint (list_count (f.qs->notify_list), ==, 1);
 
-  /* Clear com sqlite inacessível (diretório): fecha o handle e refaz vazio. */
+
   g_remove (path);
   g_assert_cmpint (g_mkdir (path, 0700), ==, 0);
   g_signal_emit_by_name (f.qs->notify_clear, "clicked");
@@ -748,7 +731,7 @@ test_fill_changed_edges (void)
                    "Empty");
   g_assert_cmpint (g_rmdir (path), ==, 0);
 
-  /* DB recriado com 1 linha: preenche de novo. */
+
   db = db_create ();
   db_insert (db, "App", "Again", "Body", g_get_real_time ());
   db_close (db);
@@ -760,7 +743,6 @@ test_fill_changed_edges (void)
   fixture_destroy (&f);
 }
 
-/* --- probe async: sucesso, DB ilegível, seq velha e dead --- */
 
 static void
 test_async_probe_edges (void)
@@ -790,7 +772,7 @@ test_async_probe_edges (void)
   wait_label (qs->notify_sub, "2", 3000);
   g_assert_cmpstr (gtk_label_get_text (GTK_LABEL (qs->notify_sub)), ==, "2");
 
-  /* seq incrementada antes do idle: resultado velho é descartado. */
+
   path = notify_db_path ();
   g_assert_cmpint (sqlite3_open (path, &db), ==, SQLITE_OK);
   db_insert (db, "App", "Three", "Body", g_get_real_time ());
@@ -800,7 +782,7 @@ test_async_probe_edges (void)
   run_loop_ms (500);
   g_assert_cmpstr (gtk_label_get_text (GTK_LABEL (qs->notify_sub)), ==, "2");
 
-  /* DB é diretório: stat ok, assinatura falha (cache de stat registrado). */
+
   g_remove (path);
   g_assert_cmpint (g_mkdir (path, 0700), ==, 0);
   notify_refresh_tile_async (qs);
@@ -810,7 +792,7 @@ test_async_probe_edges (void)
   g_assert_cmpstr (gtk_label_get_text (GTK_LABEL (qs->notify_sub)), ==, "2");
   g_rmdir (path);
 
-  /* dead antes do idle: nada é aplicado. */
+
   db = db_create ();
   db_insert (db, "App", "Four", "Body", g_get_real_time ());
   db_close (db);
@@ -835,7 +817,7 @@ main (int argc, char **argv)
   g_test_init (&argc, &argv, NULL);
   tmp_root = g_dir_make_tmp ("qs-test-notify-flow-XXXXXX", NULL);
   g_assert_nonnull (tmp_root);
-  /* XDG antes de gtk_init: o GLib cacheia os diretórios do usuário. */
+
   g_setenv ("XDG_CACHE_HOME", tmp_root, TRUE);
   g_setenv ("XDG_DATA_HOME", tmp_root, TRUE);
   have_display = gtk_init_check (NULL, NULL);

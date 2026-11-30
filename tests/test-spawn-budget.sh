@@ -1,9 +1,4 @@
 #!/bin/sh
-# Budget de spawns: garante que o fluxo Wi-Fi típico não exploda em processos.
-# Colhe o argv.log que o próprio test-wifi-security escreve em /tmp
-# (o teste sobrescreve QS_FAKE_LOG com tmp próprio — por isso não usamos
-# um log fixo aqui). Sem display os E2E dão skip e o budget passa
-# vacuamente (documentado).
 set -eu
 cd "$(dirname "$0")/.."
 

@@ -1,9 +1,3 @@
-/* test-wifi-tile.c — pintura e probe assíncrono do tile de Wi-Fi.
- *
- * Usa tests/fakebin/nmcli via PATH (nunca o nmcli real) e XDG temporário.
- * Cobre wifi_update_tile e wifi_refresh_tile_async: estado on/off, SSID,
- * indisponível, seq obsoleta, scanning e dead. Pula sem display.
- */
 #include <string.h>
 
 #include <glib.h>

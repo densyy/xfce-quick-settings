@@ -1,4 +1,3 @@
-/* Testes do grupo 1: qs-util (parsing e comandos sync, sem main loop). */
 #include <glib.h>
 
 #include "qs-util.h"
@@ -32,7 +31,7 @@ test_parse_int_invalid (void)
   g_assert_false (qs_parse_int_checked ("2147483648", &out));
   g_assert_false (qs_parse_int_checked ("99999999999999999999", &out));
   g_assert_false (qs_parse_int_checked ("42", NULL));
-  /* out intocado nas falhas */
+
   g_assert_cmpint (out, ==, 1234);
 }
 
@@ -79,7 +78,7 @@ test_split_pad (void)
 static void
 test_split_limit (void)
 {
-  /* com expected=2, só o primeiro ':' separa; o resto fica literal */
+
   gchar **parts = split_terse_line ("a:b:c:d", 2);
 
   g_assert_nonnull (parts);
@@ -120,7 +119,7 @@ test_split_escapes (void)
   g_assert_cmpstr (parts[2], ==, "e");
   g_strfreev (parts);
 
-  /* barra invertida final não escapa o terminador */
+
   parts = split_terse_line ("tail\\", 2);
   g_assert_nonnull (parts);
   g_assert_cmpuint (g_strv_length (parts), ==, 2);
@@ -128,7 +127,7 @@ test_split_escapes (void)
   g_assert_cmpstr (parts[1], ==, "");
   g_strfreev (parts);
 
-  /* "\\:" = barra literal seguida de separador */
+
   parts = split_terse_line ("a\\\\:b", 2);
   g_assert_nonnull (parts);
   g_assert_cmpuint (g_strv_length (parts), ==, 2);

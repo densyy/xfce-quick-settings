@@ -1,11 +1,4 @@
 #!/bin/sh
-# Roda TODA a suite de testes compilada com sanitizers (ASan+LSan+UBSan).
-# Sem valgrind nesta máquina (glibc CachyOS quebra o memcheck) — os
-# sanitizers do clang/gcc cumprem o papel de detector de memória/UB.
-#
-# Uso: sh tests/run-sanitizers.sh
-# Requer: gcc com -fsanitize (presente). Roda do diretório que for
-# (resolve a raiz do repo via dirname).
 set -eu
 cd "$(dirname "$0")/.."
 
@@ -19,18 +12,12 @@ fail=0
 failed=""
 for t in tests/test-*.c; do
   case "$t" in
-    *test-perf.c) continue ;;  # timing sob sanitizer não é significativo
+    *test-perf.c) continue ;;
   esac
   name=$(basename "$t" .c)
   bin="tests/${name}-san"
   echo "== sanitizers: ${name} =="
-  # shellcheck disable=SC2086
   if cc ${CFLAGS_S} -o "$bin" "$t" src/*.c ${LIBS_S} > "/tmp/san-${name}.log" 2>&1; then
-    # LSan: bins com GTK/GIO herdam caches one-time do processo
-    # (type-system/GIO e fontconfig/Pango: FcInit em thread via pangoft2)
-    # que as bibliotecas nao liberam no exit. Nao pertencem ao projeto e
-    # se repetem identicos em qualquer teste GTK/GIO; desliga o leak-check
-    # SO nesses bins (ASan+UBSan continuam ativos em todos).
     leakcheck=detect_leaks=1
     case "$name" in
       test-audio-amixer|test-audio-flow|test-audio-none|test-audio-wpctl|\

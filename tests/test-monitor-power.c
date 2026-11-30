@@ -1,14 +1,3 @@
-/* test-monitor-power.c — fluxos de monitores (qs-monitor.c).
- *
- * Cobre a página Display com xrandr falso: indisponível (sem xrandr),
- * query vazia/sem monitores/erro, preenchimento dos combos, troca de
- * monitor/modo/escala, power on/off, guarda de display único e falha de
- * spawn com reversão do switch.
- *
- * PATH é sempre restrito a um diretório temporário com o fake xrandr;
- * nenhum xrandr real é executado e o QS_FAKE_LOG prova os argv chamados.
- * Precisa de display (widgets reais nunca mapeados): pula sem display.
- */
 #include <glib.h>
 #include <glib/gstdio.h>
 #include <gtk/gtk.h>
@@ -75,10 +64,7 @@ copy_fake (const gchar *bin)
   g_free (dst);
 }
 
-/* run_command_async ignora o exit status (test-async /async/exit_ignored):
- * um xrandr que sai != 0 ainda chega como ok=TRUE. O ramo de falha de
- * mon_power_done só é alcançado quando o próprio spawn falha; o shebang
- * sem interpretador mantém command_exists TRUE e produz ok=FALSE. */
+
 static void
 break_spawn (const gchar *bin)
 {
@@ -273,7 +259,6 @@ assert_unavailable_combos (QuickSettings *qs)
   g_assert_false (gtk_widget_is_sensitive (qs->scale_combo));
 }
 
-/* --- sem xrandr --- */
 
 static void
 test_unavailable (void)
@@ -296,14 +281,13 @@ test_unavailable (void)
                    "unavailable");
   g_assert_false (gtk_widget_is_sensitive (f.qs->display_tile));
 
-  /* display_load_async direto também cai no caminho indisponível. */
+
   display_load_async (f.qs);
   assert_unavailable_combos (f.qs);
 
   fixture_free (&f);
 }
 
-/* --- erros de query e query sem monitores --- */
 
 static void
 test_query_errors (void)
@@ -314,7 +298,7 @@ test_query_errors (void)
     return;
   fixture_init (&f, TRUE);
 
-  /* Saída vazia + exit != 0: combos "No displays". */
+
   g_setenv ("QS_FAKE_XRANDR_QUERY_FAIL", "1", TRUE);
   display_refresh_tile (f.qs);
   g_assert_true (wait_label (f.qs->display_status,
@@ -327,14 +311,14 @@ test_query_errors (void)
                    "No displays");
   g_unsetenv ("QS_FAKE_XRANDR_QUERY_FAIL");
 
-  /* QS_FAKE_XRANDR_FAIL global também zera o stdout da query. */
+
   g_setenv ("QS_FAKE_XRANDR_FAIL", "1", TRUE);
   display_refresh_tile (f.qs);
   g_assert_true (wait_label (f.qs->display_status,
                              "Could not query displays.", 3000));
   g_unsetenv ("QS_FAKE_XRANDR_FAIL");
 
-  /* Spawn falho (ok=FALSE): mesmo status de erro. */
+
   break_spawn (f.bin);
   g_assert_true (command_exists ("xrandr"));
   display_refresh_tile (f.qs);
@@ -343,7 +327,7 @@ test_query_errors (void)
   g_assert_cmpint (f.qs->refcount, ==, 1);
   copy_fake (f.bin);
 
-  /* Dump sem outputs conectados: "No connected displays.". */
+
   g_setenv ("QS_FAKE_XRANDR_EMPTY", "1", TRUE);
   display_refresh_tile (f.qs);
   g_assert_true (wait_label (f.qs->display_status,
@@ -355,12 +339,12 @@ test_query_errors (void)
   g_assert_true (gtk_widget_is_sensitive (f.qs->display_tile));
   g_unsetenv ("QS_FAKE_XRANDR_EMPTY");
 
-  /* Combo em "none" e depois query normal: prev vira NULL. */
+
   display_refresh_tile (f.qs);
   g_assert_true (wait_combo (f.qs->mon_combo, "HDMI-1", 3000));
   g_assert_true (wait_label (f.qs->display_status, "", 3000));
 
-  /* Prev válido mas ausente do novo dump: cai no primeiro monitor. */
+
   g_assert_true (gtk_combo_box_set_active_id (GTK_COMBO_BOX (f.qs->mon_combo),
                                               "DP-1"));
   run_loop_ms (50);
@@ -373,7 +357,6 @@ test_query_errors (void)
   fixture_free (&f);
 }
 
-/* --- carga, seleção e guards dos handlers --- */
 
 static void
 test_load_and_select (void)
@@ -398,7 +381,7 @@ test_load_and_select (void)
   g_assert_cmpstr (gtk_label_get_text (GTK_LABEL (f.qs->display_sub)), ==,
                    "HDMI-1 · 1920x1080");
 
-  /* Guard: updating. */
+
   mode_before = g_strdup (gtk_combo_box_get_active_id (GTK_COMBO_BOX (f.qs->mode_combo)));
   f.qs->updating = TRUE;
   on_mon_changed (GTK_COMBO_BOX (f.qs->mon_combo), f.qs);
@@ -406,14 +389,14 @@ test_load_and_select (void)
                    ==, mode_before);
   f.qs->updating = FALSE;
 
-  /* Guard: combo insensível. */
+
   gtk_widget_set_sensitive (f.qs->mon_combo, FALSE);
   on_mon_changed (GTK_COMBO_BOX (f.qs->mon_combo), f.qs);
   g_assert_cmpstr (gtk_combo_box_get_active_id (GTK_COMBO_BOX (f.qs->mode_combo)),
                    ==, mode_before);
   gtk_widget_set_sensitive (f.qs->mon_combo, TRUE);
 
-  /* Guard: id inválido. */
+
   gtk_combo_box_text_append (GTK_COMBO_BOX_TEXT (f.qs->mon_combo),
                              "bad name", "bad name");
   g_assert_true (gtk_combo_box_set_active_id (GTK_COMBO_BOX (f.qs->mon_combo),
@@ -421,7 +404,7 @@ test_load_and_select (void)
   g_assert_cmpstr (gtk_combo_box_get_active_id (GTK_COMBO_BOX (f.qs->mode_combo)),
                    ==, mode_before);
 
-  /* Guard: sem dump em cache. */
+
   saved_last = f.qs->display_last;
   f.qs->display_last = NULL;
   gtk_combo_box_text_append (GTK_COMBO_BOX_TEXT (f.qs->mon_combo),
@@ -430,7 +413,7 @@ test_load_and_select (void)
                                               "DP-9"));
   f.qs->display_last = saved_last;
 
-  /* Monitor válido mas ausente do snapshot. */
+
   g_assert_true (gtk_combo_box_set_active_id (GTK_COMBO_BOX (f.qs->mon_combo),
                                               "HDMI-1"));
   run_loop_ms (50);
@@ -439,7 +422,7 @@ test_load_and_select (void)
   g_assert_cmpstr (gtk_combo_box_get_active_id (GTK_COMBO_BOX (f.qs->mode_combo)),
                    ==, mode_before);
 
-  /* Troca real de monitor: modos do DP-1 e switch ligado. */
+
   g_assert_true (gtk_combo_box_set_active_id (GTK_COMBO_BOX (f.qs->mon_combo),
                                               "DP-1"));
   g_assert_true (wait_combo (f.qs->mode_combo, "1280x1024", 1000));
@@ -447,13 +430,13 @@ test_load_and_select (void)
   g_assert_true (g_str_has_prefix (gtk_label_get_text (GTK_LABEL (f.qs->display_sub)),
                                    "DP-1 · "));
 
-  /* Modo: caminho válido. */
+
   log_clear (&f);
   g_assert_true (gtk_combo_box_set_active_id (GTK_COMBO_BOX (f.qs->mode_combo),
                                               "1024x768"));
   g_assert_true (wait_log (&f, "xrandr --output DP-1 --mode 1024x768", 3000));
 
-  /* Modo: guards updating/insensível/mon inválido/modo inválido. */
+
   f.qs->updating = TRUE;
   log_clear (&f);
   g_assert_true (gtk_combo_box_set_active_id (GTK_COMBO_BOX (f.qs->mode_combo),
@@ -485,7 +468,7 @@ test_load_and_select (void)
   run_loop_ms (100);
   g_assert_cmpuint (log_count (&f, " --mode "), ==, 0);
 
-  /* Escala: caminho válido (fator XFCE invertido p/ xrandr --scale). */
+
   g_assert_true (gtk_combo_box_set_active_id (GTK_COMBO_BOX (f.qs->mon_combo),
                                               "DP-1"));
   run_loop_ms (50);
@@ -495,7 +478,7 @@ test_load_and_select (void)
   g_assert_true (wait_log (&f, "xrandr --output DP-1 --scale 0.667x0.667",
                            3000));
 
-  /* Escala: guards updating/insensível/fator inválido/mon inválido. */
+
   f.qs->updating = TRUE;
   log_clear (&f);
   g_assert_true (gtk_combo_box_set_active_id (GTK_COMBO_BOX (f.qs->scale_combo),
@@ -531,7 +514,6 @@ test_load_and_select (void)
   fixture_free (&f);
 }
 
-/* --- guarda de display único --- */
 
 static void
 test_single_display_guard (void)
@@ -556,7 +538,7 @@ test_single_display_guard (void)
   g_assert_cmpstr (gtk_label_get_text (GTK_LABEL (f.qs->display_status)), ==,
                    "Cannot disable the only display.");
 
-  /* Força o switch sensível e tenta desligar: handler reverte sem --off. */
+
   gtk_widget_set_sensitive (f.qs->mon_switch, TRUE);
   log_clear (&f);
   gtk_switch_set_active (GTK_SWITCH (f.qs->mon_switch), FALSE);
@@ -567,7 +549,7 @@ test_single_display_guard (void)
                    "Cannot disable the only display.");
   g_assert_false (log_has (&f, " --off"));
 
-  /* VGA-1 conectado mas desligado e sem modos: pode religar. */
+
   g_assert_true (gtk_combo_box_set_active_id (GTK_COMBO_BOX (f.qs->mon_combo),
                                               "VGA-1"));
   g_assert_cmpstr (gtk_label_get_text (GTK_LABEL (f.qs->display_status)), ==,
@@ -580,7 +562,7 @@ test_single_display_guard (void)
   g_assert_cmpstr (gtk_label_get_text (GTK_LABEL (f.qs->display_sub)), ==,
                    "VGA-1 · Off");
 
-  /* DVI-1 desligado mas com modos: fallback para o primeiro modo. */
+
   g_assert_true (gtk_combo_box_set_active_id (GTK_COMBO_BOX (f.qs->mon_combo),
                                               "DVI-1"));
   assert_combo_text (f.qs->mode_combo, "1600x900");
@@ -592,7 +574,7 @@ test_single_display_guard (void)
   g_assert_true (gtk_combo_box_set_active_id (GTK_COMBO_BOX (f.qs->mon_combo),
                                               "VGA-1"));
 
-  /* Falha de spawn ao ligar: switch volta e status mostra o erro. */
+
   break_spawn (f.bin);
   log_clear (&f);
   gtk_switch_set_active (GTK_SWITCH (f.qs->mon_switch), TRUE);
@@ -602,7 +584,7 @@ test_single_display_guard (void)
   g_assert_false (log_has (&f, " --auto"));
   copy_fake (f.bin);
 
-  /* Sucesso depois da falha: --auto e nova query de re-sincronização. */
+
   log_clear (&f);
   gtk_switch_set_active (GTK_SWITCH (f.qs->mon_switch), TRUE);
   g_assert_true (wait_log (&f, "xrandr --output VGA-1 --auto", 3000));
@@ -613,7 +595,6 @@ test_single_display_guard (void)
   fixture_free (&f);
 }
 
-/* --- power on/off e guards do switch --- */
 
 static void
 test_power_cycle (void)
@@ -628,7 +609,7 @@ test_power_cycle (void)
   g_assert_true (wait_combo (f.qs->mon_combo, "HDMI-1", 3000));
   g_assert_true (wait_label (f.qs->display_status, "", 3000));
 
-  /* Falha de spawn ao desligar: switch reverte e nada de --off. */
+
   break_spawn (f.bin);
   log_clear (&f);
   gtk_switch_set_active (GTK_SWITCH (f.qs->mon_switch), FALSE);
@@ -638,8 +619,7 @@ test_power_cycle (void)
   g_assert_false (log_has (&f, " --off"));
   copy_fake (f.bin);
 
-  /* Desliga: --off seguido de --query. Fake ainda reporta ativo, então o
-   * switch re-sincroniza ligado. */
+
   log_clear (&f);
   gtk_switch_set_active (GTK_SWITCH (f.qs->mon_switch), FALSE);
   g_assert_true (wait_log (&f, "xrandr --output HDMI-1 --off", 3000));
@@ -647,8 +627,7 @@ test_power_cycle (void)
   g_assert_true (wait_label (f.qs->display_status, "", 3000));
   g_assert_true (gtk_switch_get_active (GTK_SWITCH (f.qs->mon_switch)));
 
-  /* Liga: --auto seguido de --query (toggle off/on imediato para o switch
-   * ainda ativo após a re-sincronização). */
+
   log_clear (&f);
   gtk_switch_set_active (GTK_SWITCH (f.qs->mon_switch), FALSE);
   gtk_switch_set_active (GTK_SWITCH (f.qs->mon_switch), TRUE);
@@ -656,7 +635,7 @@ test_power_cycle (void)
   g_assert_true (wait_log (&f, "xrandr --query", 3000));
   drain_async (f.qs);
 
-  /* Guards: updating, switch insensível, switch NULL e monitor inválido. */
+
   f.qs->updating = TRUE;
   log_clear (&f);
   gtk_switch_set_active (GTK_SWITCH (f.qs->mon_switch), FALSE);
@@ -697,7 +676,6 @@ test_power_cycle (void)
   fixture_free (&f);
 }
 
-/* --- mon_switch ausente durante o preenchimento --- */
 
 static void
 test_power_switch_missing (void)
@@ -719,7 +697,6 @@ test_power_switch_missing (void)
   fixture_free (&f);
 }
 
-/* --- callbacks após free-data (dead) --- */
 
 static void
 test_dead_callbacks (void)
@@ -730,7 +707,7 @@ test_dead_callbacks (void)
     return;
   fixture_init (&f, TRUE);
 
-  /* display_query_done vê dead: só libera a referência. */
+
   f.qs->dead = TRUE;
   display_refresh_tile (f.qs);
   drain_async (f.qs);
@@ -742,7 +719,7 @@ test_dead_callbacks (void)
   g_assert_true (wait_combo (f.qs->mon_combo, "HDMI-1", 3000));
   g_assert_true (wait_label (f.qs->display_status, "", 3000));
 
-  /* mon_power_done vê dead: só libera a referência. */
+
   f.qs->dead = TRUE;
   gtk_switch_set_active (GTK_SWITCH (f.qs->mon_switch), FALSE);
   drain_async (f.qs);
@@ -752,7 +729,6 @@ test_dead_callbacks (void)
   fixture_free (&f);
 }
 
-/* --- guard de display_loading --- */
 
 static void
 test_loading_guard (void)

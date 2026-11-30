@@ -1,9 +1,3 @@
-/* test-audio-amixer.c — fluxos de audio com backend NONE + amixer.
- *
- * PATH contem SOMENTE um dir fake com amixer (copia de tests/fakebin/amixer),
- * entao o probe cacheado por processo resolve AUDIO_NONE com amixer
- * disponivel. Nenhum amixer real e executado. Precisa de display.
- */
 #include <string.h>
 
 #include <glib.h>
@@ -55,7 +49,7 @@ skip_no_display (void)
   return FALSE;
 }
 
-/* gtk_widget_get_tooltip_text devolve string nova: liberar apos comparar. */
+
 static void
 assert_tooltip (GtkWidget   *widget,
                 const gchar *expected)
@@ -126,7 +120,6 @@ init_widgets (QuickSettings *qs)
   qs->audio_in_vol_icon = gtk_image_new ();
 }
 
-/* --- probe: sem pactl/wpctl, com amixer --- */
 
 static void
 test_amixer_probe (void)
@@ -135,7 +128,6 @@ test_amixer_probe (void)
   g_assert_true (audio_have_amixer_avail ());
 }
 
-/* --- leitura de volume via amixer --- */
 
 static void
 test_amixer_refresh_volume (void)
@@ -158,7 +150,6 @@ test_amixer_refresh_volume (void)
   qs_unref (qs);
 }
 
-/* --- escrita de volume (clamp em 100) e dispositivos indisponiveis --- */
 
 static void
 test_amixer_controls_and_devices (void)

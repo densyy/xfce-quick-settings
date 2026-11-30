@@ -1,5 +1,3 @@
-/* test-brightness.c — GTest para bright_extract_output (grupo 9).
- * Função exposta via src/qs-brightness.h (touch-up, sem mudar lógica). */
 #include <glib.h>
 
 #include "qs-brightness.h"
@@ -22,7 +20,7 @@ test_first_connected (void)
 static void
 test_none_connected (void)
 {
-  /* " disconnected" não casa com " connected" (exige o espaço antes). */
+
   gchar *name = bright_extract_output ("VGA-1 disconnected (normal left inverted right)\n");
 
   g_assert_null (name);
@@ -37,7 +35,7 @@ test_null (void)
 static void
 test_invalid_name_skipped (void)
 {
-  /* "HDMI@1" falha em valid_monitor_shared: pula para o próximo. */
+
   gchar *name = bright_extract_output ("HDMI@1 connected 1920x1080+0+0\n"
                                        "DP-1 connected 1920x1080+0+0\n");
 

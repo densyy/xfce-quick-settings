@@ -15,7 +15,7 @@ command_exists (const gchar *name)
   return FALSE;
 }
 
-/* Runs cmdline synchronously, returns stdout (caller frees) or NULL. */
+
 gchar *
 run_command (const gchar *cmdline)
 {
@@ -43,8 +43,6 @@ spawn_command (const gchar *cmdline)
     }
 }
 
-/* Async command: fully async GSubprocess in the main context, with a
- * watchdog timeout so a stuck binary (pactl/nmcli) can never hang us. */
 
 #define QS_ASYNC_TIMEOUT_SECONDS 5
 
@@ -125,9 +123,8 @@ qs_async_comm_done (GObject      *source,
     }
   else
     {
-      /* timeout/cancelamento ou falha de I/O: não pode travar.
-       * force_exit é seguro mesmo se o processo já tiver saído e evita a
-       * assertion de g_subprocess_get_if_exited em processo ainda vivo. */
+
+
       if (a->proc != NULL)
         g_subprocess_force_exit (a->proc);
       a->ok = FALSE;
@@ -186,8 +183,8 @@ qs_async_launch (gpointer user_data)
   a->cancellable = g_cancellable_new ();
   a->timeout_id = g_timeout_add_seconds (a->timeout_secs,
                                          qs_async_timeout, a);
-  /* GLib 2.88: g_subprocess_communicate_async ganhou o parâmetro
-   * stdin_buf; NULL = sem stdin, equivalente à assinatura antiga de 4 args. */
+
+
   g_subprocess_communicate_async (a->proc, NULL, a->cancellable,
                                   qs_async_comm_done, a);
   return G_SOURCE_REMOVE;
@@ -209,11 +206,8 @@ run_command_async_timeout (const gchar *cmdline,
   a->done = done;
   a->user_data = user_data;
   a->timeout_secs = (timeout_secs > 0) ? timeout_secs : QS_ASYNC_TIMEOUT_SECONDS;
-  /* Agenda o launch no main context global como fonte (g_timeout_add é
-   * thread-safe). Garante que spawn, timeout e done rodem SEMPRE dentro de
-   * uma iteração do loop — nunca de forma síncrona ao chamador. Isso evita
-   * que done()/g_main_loop_quit() dispare antes de g_main_loop_run() quando
-   * a falha é imediata (ex.: binário inexistente). Sem threads. */
+
+
   g_timeout_add (0, qs_async_launch, a);
 }
 
@@ -255,7 +249,7 @@ emit_split_field (GPtrArray **fields,
   *cur = g_string_new (NULL);
 }
 
-/* Split an nmcli terse line on unescaped ':' (handles \: and \\). */
+
 gchar **
 split_terse_line (const gchar *line,
                   gint         expected_fields)
@@ -285,9 +279,7 @@ split_terse_line (const gchar *line,
   return (gchar **) g_ptr_array_free (fields, FALSE);
 }
 
-/* Parse a decimal integer with full validation: rejects NULL/empty, signs,
- * trailing garbage and overflow past G_MAXINT. Returns FALSE on any invalid
- * input, TRUE (writing *out) otherwise. */
+
 gboolean
 qs_parse_int_checked (const gchar *s,
                       gint        *out)
@@ -325,7 +317,7 @@ qs_parse_int_checked (const gchar *s,
   return TRUE;
 }
 
-/* First "NN%" found in text, or -1. */
+
 gint
 parse_first_percent (const gchar *text)
 {

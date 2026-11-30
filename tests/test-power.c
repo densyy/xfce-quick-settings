@@ -1,5 +1,3 @@
-/* test-power.c — GTest para qs-power (grupo 7, parse puro).
- * Usa as 3 funções expostas no touch-up (sem static). */
 #include <glib.h>
 
 #include "qs-power.h"
@@ -41,7 +39,7 @@ test_battery_path_first (void)
 static void
 test_battery_path_none (void)
 {
-  /* "Battery" maiúsculo não contém "BAT" nem "battery" (case-sensitive). */
+
   g_assert_null (power_parse_battery_path ("/org/x/line_power_AC\n"));
   g_assert_null (power_parse_battery_path ("/org/x/devices/Battery_FOO\n"));
   g_assert_null (power_parse_battery_path (NULL));
@@ -74,7 +72,7 @@ test_detail_charging (void)
   g_assert_true (ok);
   g_assert_cmpint (percent, ==, 20);
   g_assert_cmpstr (state, ==, "charging");
-  /* Charging usa "time to full". */
+
   g_assert_cmpstr (time, ==, "40 minutes");
   g_free (state);
   g_free (time);

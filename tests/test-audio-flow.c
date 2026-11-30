@@ -1,10 +1,3 @@
-/* test-audio-flow.c — fluxos de audio com backend pactl (fakebin).
- *
- * Cobre refresh de volume/saida/entrada, lista de dispositivos,
- * troca de default (sink/source), sliders, navegacao do tile e voltar.
- * PATH e prefixado com tests/fakebin; nenhum pactl real e executado.
- * Precisa de display (widgets reais nunca mapeados): pula sem display.
- */
 #include <string.h>
 
 #include <glib.h>
@@ -55,7 +48,7 @@ skip_no_display (void)
   return FALSE;
 }
 
-/* gtk_widget_get_tooltip_text devolve string nova: liberar apos comparar. */
+
 static void
 assert_tooltip (GtkWidget   *widget,
                 const gchar *expected)
@@ -251,7 +244,6 @@ write_fake_pactl (const gchar *dir)
   g_free (path);
 }
 
-/* --- refresh de volume e dispositivos --- */
 
 static void
 test_flow_refresh (void)
@@ -332,7 +324,6 @@ test_flow_refresh (void)
   g_free (dir);
 }
 
-/* --- troca de dispositivos default --- */
 
 static void
 test_flow_device_changes (void)
@@ -396,7 +387,6 @@ test_flow_device_changes (void)
   g_free (dir);
 }
 
-/* --- navegacao: tile abre pagina; voltar fecha --- */
 
 static void
 test_flow_navigation (void)
@@ -450,7 +440,6 @@ test_flow_navigation (void)
   g_free (dir);
 }
 
-/* --- fallback de widgets, valor invalido, clamp e qs morto --- */
 
 static void
 test_flow_done_fallbacks (void)
@@ -513,7 +502,6 @@ test_flow_done_fallbacks (void)
   g_free (dir);
 }
 
-/* --- guarda de loading e idle apos dead --- */
 
 static void
 test_flow_devices_loading_and_dead (void)

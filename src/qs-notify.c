@@ -6,7 +6,7 @@
 #include <sqlite3.h>
 #include <sys/stat.h>
 
-/* Live refresh: dir monitor + 3 s poll fallback while visible. */
+
 #define NOTIFY_POLL_S 3
 #define NOTIFY_DEBOUNCE_MS 500
 #define NOTIFY_DATA_MON "qs-notify-monitor"
@@ -234,9 +234,7 @@ notify_fill_list (QuickSettings *qs)
   }
 }
 
-/* Reconstrói 30 rows só se count/max(timestamp) mudou desde o último
- * fill. Fast-path via stat: sem sqlite quando mtime+size iguais e a
- * lista já está sincronizada. */
+
 static void
 notify_fill_list_if_changed (QuickSettings *qs)
 {
@@ -254,8 +252,8 @@ notify_fill_list_if_changed (QuickSettings *qs)
     return;
   if (stat_same)
     {
-      /* DB igual ao cache mas lista dessincronizada (ex.: tile atualizou
-       * na main e a lista ainda não): precisa rebuild mesmo sem sqlite. */
+
+
       if (notify_list_count == notify_cached_count
           && notify_list_max == notify_cached_max)
         return;
@@ -268,7 +266,7 @@ notify_fill_list_if_changed (QuickSettings *qs)
 
     if (!notify_db_signature (&count, &max_ts))
       {
-        /* DB sumiu/ilegível: mostra vazio e invalida só o necessário. */
+
         if (notify_list_count != 0 || notify_list_max != 0)
           notify_fill_list (qs);
         else
@@ -285,7 +283,7 @@ notify_fill_list_if_changed (QuickSettings *qs)
       }
     if (count == notify_list_count && max_ts == notify_list_max)
       {
-        /* Só atualiza tile/stat, sem reconstruir 30 rows. */
+
         notify_cached_count = count;
         notify_cached_max = max_ts;
         notify_cache_ready = TRUE;
@@ -309,8 +307,7 @@ notify_fill_list_if_changed (QuickSettings *qs)
   }
 }
 
-/* Tile leve cached/fast-path apenas (T5): stat mtime+size + tile.
- * NUNCA sqlite aqui — a correção vai em notify_refresh_tile_async. */
+
 void
 notify_update_tile (QuickSettings *qs)
 {
@@ -328,12 +325,12 @@ notify_update_tile (QuickSettings *qs)
     }
   if (notify_cache_ready)
     {
-      /* Stat divergiu (ou DB sumiu): pinta o último valor conhecido
-       * (stale); o worker async corrige em seguida. */
+
+
       notify_set_tile_count (qs, notify_cached_count);
       return;
     }
-  /* First-run sem cache: mantém o que qs_cache_load pintou ("…"/"Empty"). */
+
 }
 
 typedef struct
@@ -368,7 +365,7 @@ notify_tile_probe_idle (gpointer data)
     }
   else if (!g_atomic_int_get (&qs->dead) && p->seq == qs->cache_seq && !p->ok && p->have_stat)
     {
-      /* DB ilegível mas stat ok: registra stat p/ não repetir sqlite. */
+
       notify_cached_mtime = p->st.st_mtime;
       notify_cached_size = p->st.st_size;
     }
@@ -383,8 +380,7 @@ notify_tile_probe_thread (gpointer data)
   NotifyTileProbe *p = data;
   gchar           *path = notify_db_path ();
 
-  /* Worker: SÓ stat + notify_db_signature (plain-data). NUNCA gtk_*,
-   * NUNCA handle sqlite3* entre threads (só count/max_ts copiados). */
+
   p->have_stat = (stat (path, &p->st) == 0);
   g_free (path);
   p->ok = notify_db_signature (&p->count, &p->max_ts);
@@ -392,9 +388,7 @@ notify_tile_probe_thread (gpointer data)
   return NULL;
 }
 
-/* Correção assíncrona (T5): worker stat+sqlite, volta na main via idle.
- * Reaproveita o debounce existente (NOTIFY_DEBOUNCE_MS) via o caminho
- * notify_schedule_refresh → notify_refresh_visible; sem segundo timer. */
+
 void
 notify_refresh_tile_async (QuickSettings *qs)
 {
@@ -420,8 +414,7 @@ notify_refresh_tile_async (QuickSettings *qs)
   }
 }
 
-/* Refreshes tile always, list only when the "notices" page is showing
- * e só se count/timestamp mudou. No-ops while hidden/dead. */
+
 static void
 notify_refresh_visible (QuickSettings *qs)
 {
@@ -430,8 +423,8 @@ notify_refresh_visible (QuickSettings *qs)
   if (g_atomic_int_get (&qs->dead) || !gtk_widget_get_visible (qs->popup))
     return;
   notify_update_tile (qs);
-  /* T5: cached acima (instantâneo) + correção async; debounce de 500ms
-   * já existente (NOTIFY_DEBOUNCE_MS) reaproveitado — sem segundo timer. */
+
+
   notify_refresh_tile_async (qs);
   name = gtk_stack_get_visible_child_name (GTK_STACK (qs->stack));
   if (g_strcmp0 (name, "notices") == 0)
@@ -449,8 +442,7 @@ notify_debounce_fire (gpointer data)
   return G_SOURCE_REMOVE;
 }
 
-/* Coalesces bursts of monitor events (one sqlite commit emits several)
- * into a single refresh ~500ms after the first event. */
+
 static void
 notify_schedule_refresh (QuickSettings *qs)
 {
@@ -494,8 +486,7 @@ on_notify_dir_changed (GFileMonitor      *monitor,
   notify_schedule_refresh (qs);
 }
 
-/* Poll fallback: só roda com a página "notices" visível (e popup
- * visível); auto-remove ao sair da página/ocultar (backup). */
+
 static gboolean
 notify_poll_tick (gpointer data)
 {
@@ -589,8 +580,7 @@ on_notify_popup_hide (GtkWidget *widget,
   notify_unschedule_refresh (qs);
 }
 
-/* Cancels monitor + sources before qs is freed (hide already stopped
- * the poll, but the monitor and a pending debounce outlive visibility). */
+
 static void
 on_notify_popup_destroy (GtkWidget *widget,
                          gpointer   user_data)
@@ -693,20 +683,20 @@ notify_build_section (GtkWidget *box, GtkWidget *stack, QuickSettings *qs)
   gtk_stack_add_named (GTK_STACK (stack), page, "notices");
   g_signal_connect (back, "clicked",
                     G_CALLBACK (on_notify_back_clicked), qs);
-  /* Refill whenever the history page becomes visible (covers entering
-   * it from anywhere, not just the tile click above). Poll só aqui. */
+
+
   g_signal_connect (stack, "notify::visible-child-name",
                     G_CALLBACK (on_notify_stack_child), qs);
-  /* Poll fallback só com "notices" visível (show checa a página; hide
-   * para como power/sysmon); monitor cobre o tempo real do tile. */
+
+
   g_signal_connect (qs->popup, "show",
                     G_CALLBACK (on_notify_popup_show), qs);
   g_signal_connect (qs->popup, "hide",
                     G_CALLBACK (on_notify_popup_hide), qs);
   g_signal_connect (qs->popup, "destroy",
                     G_CALLBACK (on_notify_popup_destroy), qs);
-  /* Watch the notifyd dir, not log.sqlite: sqlite commits land via
-   * journal/rename, so the file identity changes underneath us. */
+
+
   mon_dir = g_build_filename (g_get_user_cache_dir (), "xfce4",
                               "notifyd", NULL);
   mon_file = g_file_new_for_path (mon_dir);

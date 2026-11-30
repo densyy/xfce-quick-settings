@@ -1,10 +1,3 @@
-/* test-brightness-flow.c — fluxos de brilho por backend.
- *
- * Cada cenário roda em subprocesso (g_test_trap_subprocess) porque o backend
- * e o device ficam em cache estático em qs-brightness.c. PATH é sempre
- * restrito aos fakes; nenhum xrandr/brightnessctl real é executado.
- * Escrita sysfs só acontece em diretório temporário via QS_BACKLIGHT_DIR.
- */
 #include <glib.h>
 #include <glib/gstdio.h>
 #include <gtk/gtk.h>
@@ -72,7 +65,7 @@ run_isolated_data (gconstpointer data)
   run_isolated ((const gchar *) data);
 }
 
-/* gtk_widget_get_tooltip_text devolve string nova: liberar apos comparar. */
+
 static void
 assert_tooltip (GtkWidget   *widget,
                 const gchar *expected)
@@ -267,7 +260,6 @@ wait_file (const gchar *path,
   return FALSE;
 }
 
-/* --- CTL --- */
 
 static void
 test_ctl_refresh (void)
@@ -496,7 +488,6 @@ test_ctl_dead_callback (void)
   g_free (bin);
 }
 
-/* --- XBACK --- */
 
 static void
 test_xback_refresh_set (void)
@@ -578,7 +569,6 @@ test_xback_bad_disable (void)
   g_free (xback_dir);
 }
 
-/* --- XRANDR --- */
 
 static void
 test_xrandr_refresh_set (void)
@@ -639,7 +629,6 @@ test_xrandr_set_miss (void)
   g_free (log);
 }
 
-/* --- setter CTL --- */
 
 static void
 test_ctl_set_dev (void)
@@ -692,7 +681,6 @@ test_ctl_set_no_dev (void)
   g_free (log);
 }
 
-/* --- SYSFS --- */
 
 static void
 test_sysfs_real_read (void)
@@ -944,7 +932,6 @@ test_sysfs_reprobe (void)
   g_free (bin);
 }
 
-/* --- dead/guards/debounce --- */
 
 static void
 test_dead_and_null (void)
@@ -998,7 +985,7 @@ test_debounce_guards (void)
   bright_stop ();
   run_loop_ms (200);
   g_assert_false (log_has (log, " set "));
-  /* bright_stop remove a fonte sem disparar o callback: devolve a ref. */
+
   if (g_atomic_int_get (&qs->refcount) > 1)
     qs_unref (qs);
   g_assert_cmpint (qs->refcount, ==, 1);

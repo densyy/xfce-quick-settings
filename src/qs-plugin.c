@@ -36,8 +36,7 @@ qs_fade_cancel (QuickSettings *qs)
   qs->fade_tick = 0;
 }
 
-/* Fade 150ms ease-out no filho (box "main"), nunca no toplevel:
- * sem compositor o opacity no toplevel vira no-op / pisca. */
+
 static gboolean
 qs_fade_tick_cb (GtkWidget     *widget,
                  GdkFrameClock *frame_clock,
@@ -47,7 +46,7 @@ qs_fade_tick_cb (GtkWidget     *widget,
   gint64        *pstart;
   gint64         now;
   gint64         elapsed;
-  const gint64   total = 150 * 1000; /* 150ms em microssegundos */
+  const gint64   total = 150 * 1000;
   gdouble        p;
   gdouble        e;
 
@@ -80,7 +79,7 @@ qs_fade_tick_cb (GtkWidget     *widget,
     }
 
   p = (gdouble) elapsed / (gdouble) total;
-  e = 1.0 - (1.0 - p) * (1.0 - p); /* ease-out quadrático */
+  e = 1.0 - (1.0 - p) * (1.0 - p);
   gtk_widget_set_opacity (widget, e);
   return G_SOURCE_CONTINUE;
 }
@@ -128,10 +127,9 @@ qs_plugin_toggle_popup (QuickSettings *qs)
       return;
     }
 
-  /* T3: render-from-cache primeiro (<1ms, via INI). Aplica tiles/subs
-   * a partir do INI fresco; chaves stale/ausentes ficam com "…". */
+
   qs_cache_load (qs);
-  /* Badge "atualizando…" só p/ stale/ausente: não sobrescreve valor fresco. */
+
   if (qs->wifi_sub != NULL)
     {
       const gchar *cur = gtk_label_get_text (GTK_LABEL (qs->wifi_sub));
@@ -141,20 +139,10 @@ qs_plugin_toggle_popup (QuickSettings *qs)
     }
   qs->updating = TRUE;
 
-  /* Show IMEDIATO: nada bloqueante antes deste ponto. */
+
   gtk_stack_set_visible_child_name (GTK_STACK (qs->stack), "main");
-  /* Anti-flash (sem compositor, xfwm4): o frame de lixo vinha de
-   * show(map) → move → present. O move pós-map desloca uma janela
-   * recém-mapeada cujo expose é assíncrono, então 1 frame do
-   * framebuffer velho (espelho da janela fullscreen de trás) aparece
-   * na posição nova. Correção: mover ANTES de mapear.
-   * 1. show_all só no stack (subárvore fica visible p/ requisição
-   *    válida, mas o toplevel segue UNMAPPED → sem map ainda);
-   * 2. realize sem show (cria a GdkWindow sem mapear);
-   * 3. mede via get_preferred_size (sem map);
-   * 4. gtk_window_move AINDA UNMAPPED;
-   * 5. só então show_all (map já na posição final) + primeira pintura
-   *    forçada + present. Nenhum move pós-map neste caminho. */
+
+
   {
     GtkRequisition min_req;
     GtkRequisition nat_req;
@@ -171,11 +159,8 @@ qs_plugin_toggle_popup (QuickSettings *qs)
     qs_popup_position_at_size (qs, pre_w, pre_h);
   }
   gtk_widget_show_all (qs->popup);
-  /* Primeira pintura do fundo opaco (.qs-popup) ANTES do present: só
-   * pintura, nenhum dado sync/bloqueante. Não bombear
-   * gtk_main_iteration aqui (reentrância/grab). process_updates é
-   * deprecated no 3.22 mas segue funcional e é a única via que força
-   * o draw sem bombear o main loop; o pragma mantém zero warnings. */
+
+
   {
     GdkWindow *pwin = gtk_widget_get_window (qs->popup);
 
@@ -188,26 +173,23 @@ qs_plugin_toggle_popup (QuickSettings *qs)
         gdk_display_flush (gdk_window_get_display (pwin));
       }
   }
-  /* Sem move pós-map: a janela já foi mapeada na posição final.
-   * No busy-loop drain aqui: pumping gtk_main_iteration reenters
-   * widget signals/dialogs and can hide the popup underneath a grab. */
+
+
   gtk_window_present (GTK_WINDOW (qs->popup));
 
-  /* Fade 150ms no filho (box "main"), nunca no toplevel. */
+
   qs_fade_start (qs);
 
-  /* SÓ DEPOIS do show: dispara refreshes (T4/T5 tornam wifi/notify
-   * não-bloqueantes; BT já é async). Cada done_cb/idle re-renderiza seu
-   * tile; um único schedule_save com debounce persiste na main. */
+
   audio_refresh_volume (qs);
   display_refresh_brightness (qs);
   display_refresh_tile (qs);
   audio_refresh_devices (qs);
   net_update_tiles (qs);
-  net_refresh_bt_tile (qs); /* async: corrects the BT tile once probed */
+  net_refresh_bt_tile (qs);
   notify_update_tile (qs);
-  notify_refresh_tile_async (qs); /* T5: cached acima + correção async */
-  power_start (qs); /* after show_all: 30s timer only with a battery */
+  notify_refresh_tile_async (qs);
+  power_start (qs);
   qs_cache_schedule_save (qs);
   qs->updating = FALSE;
 }
@@ -299,11 +281,8 @@ qs_plugin_build (GtkWidget      *container,
                     G_CALLBACK (qs_popup_on_key_press), qs);
   g_signal_connect (qs->popup, "hide",
                     G_CALLBACK (on_popup_hide_cancel_fade), qs);
-  /* Fundo opaco garantido: sem isto o toplevel mapeado antes do primeiro
-   * draw mostra transparência/lixo sem compositor (xfwm4). A regra
-   * .qs-popup (qs-theme.c) pinta @theme_bg_color sólida; o flush acima
-   * garante que ela apareça antes do present, e o fade segue só no filho
-   * (box "main") sobre o fundo já sólido. */
+
+
   ui_add_class (qs->popup, "qs-popup");
   gtk_widget_set_size_request (qs->popup, 320, -1);
 
@@ -332,7 +311,7 @@ qs_plugin_build (GtkWidget      *container,
     session_build_section (action_grid, qs->stack, qs);
   }
 
-  /* Discreet version tag, bottom-right of the main page. */
+
   {
     gchar     *text = g_strdup_printf ("v%s", QS_VERSION);
     GtkWidget *version = gtk_label_new (text);

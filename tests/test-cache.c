@@ -1,8 +1,3 @@
-/* Testes do qs-cache: roundtrip save/load, TTL, debounce, permissões.
- *
- * Isolamento: XDG_CACHE_HOME temporário (setado 1x no main — o GLib
- * cacheia o valor); o ini é removido entre os testes.
- */
 #include <glib.h>
 #include <glib/gstdio.h>
 #include <gtk/gtk.h>
@@ -62,7 +57,7 @@ write_ini (GKeyFile *kf)
   g_free (path);
 }
 
-/* save grava wifi on/ssid + bluetooth powered quando ligados. */
+
 static void
 test_save_wifi_bt (void)
 {
@@ -90,7 +85,7 @@ test_save_wifi_bt (void)
   free_qs (qs);
 }
 
-/* save sempre escreve defaults (audio/display/power/notify/theme/nightlight). */
+
 static void
 test_save_defaults (void)
 {
@@ -112,7 +107,7 @@ test_save_defaults (void)
   free_qs (qs);
 }
 
-/* load aplica wifi/audio/display/power/notify nos widgets (dentro do TTL). */
+
 static void
 test_load_widgets (void)
 {
@@ -164,7 +159,7 @@ test_load_widgets (void)
   free_qs (qs);
 }
 
-/* load ignora entradas com ts fora do TTL. */
+
 static void
 test_load_stale (void)
 {
@@ -189,7 +184,7 @@ test_load_stale (void)
   free_qs (qs);
 }
 
-/* load com dead=TRUE é no-op. */
+
 static void
 test_load_dead (void)
 {
@@ -215,7 +210,7 @@ quit_loop (gpointer data)
   return G_SOURCE_REMOVE;
 }
 
-/* schedule + stop imediato: nada é escrito. */
+
 static void
 test_schedule_stop (void)
 {
@@ -234,7 +229,7 @@ test_schedule_stop (void)
   free_qs (qs);
 }
 
-/* schedule sem stop: o debounce (500ms) dispara o save. */
+
 static void
 test_schedule_fires (void)
 {
@@ -253,7 +248,7 @@ test_schedule_fires (void)
   free_qs (qs);
 }
 
-/* ini corrompido: load não crasha e não aplica nada. */
+
 static void
 test_corrupt_ini (void)
 {
@@ -270,7 +265,7 @@ test_corrupt_ini (void)
   free_qs (qs);
 }
 
-/* Guards de NULL não crasham. */
+
 static void
 test_null_guards (void)
 {
@@ -280,7 +275,7 @@ test_null_guards (void)
   qs_cache_stop ();
 }
 
-/* Arquivo 0600, diretório 0700. */
+
 static void
 test_perms (void)
 {
@@ -306,7 +301,7 @@ main (int argc, char **argv)
   g_test_init (&argc, &argv, NULL);
   tmp_root = g_dir_make_tmp ("qs-test-cache-XXXXXX", NULL);
   g_assert_nonnull (tmp_root);
-  /* Setar XDG ANTES de gtk_init_check: o GLib cacheia os dirs do usuário. */
+
   g_setenv ("XDG_CACHE_HOME", tmp_root, TRUE);
   have_display = gtk_init_check (NULL, NULL);
 

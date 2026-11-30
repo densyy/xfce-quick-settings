@@ -1,16 +1,10 @@
 #!/bin/sh
 set -eu
-#
-# INSTALL DEPS
-#
 if [ "$(id -u)" -eq 0 ]; then
   SUDO=""
 else
   SUDO="sudo"
 fi
-#
-# SYSTEM PACKAGES
-#
 $SUDO apt-get update
 $SUDO apt-get install -y -f || true
 $SUDO apt-get install -y \

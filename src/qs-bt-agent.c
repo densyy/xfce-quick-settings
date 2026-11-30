@@ -11,10 +11,7 @@ struct QsBtAgent
   GtkWindow       *parent;
 };
 
-/* Interface org.bluez.Agent1 completa: o BlueZ pode chamar
- * qualquer metodo durante o pareamento, entao todos respondem.
- * Somente os pedidos Request* sao filtrados pelo alvo; os metodos
- * de exibicao e ciclo de vida apenas confirmam. */
+
 static const gchar qs_bt_agent_xml[] =
   "<node>"
   "  <interface name=\"org.bluez.Agent1\">"
@@ -186,8 +183,7 @@ qs_bt_agent_ask_pin (QsBtAgent *agent,
   return pin;
 }
 
-/* Erro padrao para pedido fora do alvo: o BlueZ espera
- * org.bluez.Error.Rejected para seguir com outro agente. */
+
 static void
 qs_bt_agent_reject (GDBusMethodInvocation *invocation,
                     const gchar           *detail)
@@ -197,8 +193,7 @@ qs_bt_agent_reject (GDBusMethodInvocation *invocation,
                                               detail);
 }
 
-/* Accept automatico para o alvo em metodos sem PIN; qualquer
- * outro caminho recebe Rejected sem dialogo. */
+
 static void
 qs_bt_agent_handle_confirm (QsBtAgent               *agent,
                             const gchar              *device,

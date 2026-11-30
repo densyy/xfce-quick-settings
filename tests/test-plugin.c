@@ -1,12 +1,3 @@
-/* test-plugin.c — núcleo testável do plugin: construção, toggle, fade,
- * size-changed e teardown.
- *
- * O container é uma GtkWindow invisível e o popup fica com opacidade
- * zero, então nada aparece no desktop. PATH é prefixado com
- * tests/fakebin e o log QS_FAKE_LOG prova que nenhuma ferramenta real
- * foi chamada.
- * Sem display os casos dão skip.
- */
 #include <glib.h>
 #include <glib/gstdio.h>
 #include <gtk/gtk.h>
@@ -46,8 +37,7 @@ run_loop_ms (guint ms)
   g_main_loop_unref (loop);
 }
 
-/* Build núcleo em um container real e invisível (opacidade 0, sem foco):
- * o popup criado pelo plugin também é deixado transparente. */
+
 static QuickSettings *
 build_plugin (GtkWidget **container_out)
 {
@@ -104,7 +94,7 @@ make_fake_log (const gchar *name)
   return log;
 }
 
-/* QS_VERSION segue semver (MAJOR.MINOR.PATCH); ver AGENTS.md. */
+
 static void
 test_version_format (void)
 {
@@ -179,7 +169,7 @@ test_build_structure (void)
   g_assert_nonnull (qs->sysmon_ram_value);
   g_assert_nonnull (qs->bat_label);
 
-  /* Version tag discreta no canto inferior direito da página main. */
+
   {
     gchar     *expected = g_strdup_printf ("v%s", QS_VERSION);
     GtkWidget *version = find_by_class (main_box, "qs-version");
@@ -230,7 +220,7 @@ test_toggle_and_fade (void)
   g_assert_false (gtk_widget_get_visible (qs->popup));
   g_assert_cmpfloat (gtk_widget_get_opacity (main_box), ==, 1.0);
 
-  /* Reabre e esconde no meio do fade: cancelamento no sinal hide. */
+
   g_signal_emit_by_name (qs->button, "clicked");
   g_assert_true (gtk_widget_get_visible (qs->popup));
   g_assert_cmpuint (qs->fade_tick, !=, 0);
@@ -239,7 +229,7 @@ test_toggle_and_fade (void)
   g_assert_cmpfloat (gtk_widget_get_opacity (main_box), ==, 1.0);
   g_assert_false (gtk_widget_get_visible (qs->popup));
 
-  /* Dead durante o fade: o tick se remove sozinho. */
+
   g_signal_emit_by_name (qs->button, "clicked");
   g_assert_true (gtk_widget_get_visible (qs->popup));
   g_atomic_int_set (&qs->dead, TRUE);

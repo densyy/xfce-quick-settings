@@ -1,11 +1,3 @@
-/* qs-display.c — fachada estável do módulo Display.
- *
- * SRP: as 3 responsabilidades vivem em TUs próprias:
- *   qs-brightness.c — backlight (pick/get/set, slider, refresh async)
- *   qs-nightlight.c — night-light (redshift/gammastep, presets)
- *   qs-monitor.c    — monitores xrandr (snapshot único, combos, power)
- * Este arquivo só compõe a seção (display_build_section).
- */
 #include "qs-display.h"
 #include "qs-ui.h"
 #include "qs-util.h"

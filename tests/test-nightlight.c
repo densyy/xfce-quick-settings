@@ -1,8 +1,3 @@
-/* test-nightlight.c — presets, reset e fallback redshift/gammastep.
- *
- * PATH sempre restrito aos fakes (nunca chama redshift/gammastep reais).
- * Precisa de display para os widgets; pula sem display.
- */
 #include <glib.h>
 #include <glib/gstdio.h>
 #include <gtk/gtk.h>
@@ -115,7 +110,7 @@ destroy_section (QuickSettings *qs,
   qs_unref (qs);
 }
 
-/* Widgets sem pai mantem a ref flutuante: sink, destruir e soltar a ref. */
+
 static void
 destroy_widget (GtkWidget *widget)
 {

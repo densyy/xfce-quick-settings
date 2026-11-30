@@ -1,7 +1,3 @@
-/* qs-nightlight.c — night-light responsibility (redshift > gammastep).
- *
- * TU própria (Makefile SRC); compartilha a fachada qs-display.h.
- */
 #include "qs-display.h"
 #include "qs-ui.h"
 #include "qs-util.h"
@@ -12,7 +8,7 @@ night_available (void)
   return command_exists ("redshift") || command_exists ("gammastep");
 }
 
-/* temp like "6500K", or NULL to reset. */
+
 static void
 night_set_temp (const gchar *temp)
 {

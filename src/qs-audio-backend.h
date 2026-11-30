@@ -1,8 +1,3 @@
-/* qs-audio-backend.h — Audio pactl/wpctl backend (movido de qs-audio.c).
- * Movimento puro; UI (build/refresh/threads/idles) permanece em qs-audio.c.
- * NOTA: plano citava "move_streams_to_target" — nome real verificado no
- * arquivo é pactl_move_streams (def qs-audio.c:438, callers 483/508). */
-
 #ifndef QS_AUDIO_BACKEND_H
 #define QS_AUDIO_BACKEND_H
 
@@ -29,4 +24,4 @@ void          pactl_move_streams        (const gchar *short_list_cmd,
                                         const gchar *move_cmd,
                                         const gchar *target);
 
-#endif /* QS_AUDIO_BACKEND_H */
+#endif

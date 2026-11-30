@@ -40,7 +40,7 @@ display_update_power_switch (QuickSettings *qs,
   else
     {
       gtk_widget_set_tooltip_text (qs->mon_switch, "Monitor on/off");
-      /* Drop a stale guard message when the selection now allows off. */
+
       cur_status = gtk_label_get_text (GTK_LABEL (qs->display_status));
       if (g_strcmp0 (cur_status, "Cannot disable the only display.") == 0)
         gtk_label_set_text (GTK_LABEL (qs->display_status), NULL);
@@ -344,7 +344,7 @@ on_mon_changed (GtkComboBox *combo,
   id = gtk_combo_box_get_active_id (combo);
   if (!valid_monitor_shared (id) || qs->display_last == NULL)
     return;
-  /* Um parse do cache; antes eram 3 (modes + active + counts). */
+
   snap = qs_display_snap_new (qs->display_last);
   sel_mon = qs_snap_find (snap, id);
   if (sel_mon == NULL)
@@ -550,7 +550,7 @@ mon_set_power_async (QuickSettings *qs,
   g_free (cmd);
 }
 
-/* Same switch pattern as Wi-Fi/BT; re-checks the single-display guard. */
+
 void
 on_mon_power_changed (GObject    *obj,
                       GParamSpec *pspec,
@@ -573,7 +573,7 @@ on_mon_power_changed (GObject    *obj,
     return;
   if (!on && qs->display_last != NULL)
     {
-      /* Um parse do cache: cobre count + active. */
+
       snap = qs_display_snap_new (qs->display_last);
       sel_mon = qs_snap_find (snap, mon);
       if (sel_mon != NULL && sel_mon->active && snap->n_active <= 1)

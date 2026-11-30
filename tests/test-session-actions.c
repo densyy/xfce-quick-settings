@@ -1,17 +1,3 @@
-/* test-session-actions.c — ações de energia/sessão (qs-session.c).
- *
- * Constrói a seção Power (GtkOffscreenWindow + stack) e emite "clicked"
- * nos botões identificados por "qs-action". Dois caminhos:
- *  - PATH=tests/fakebin: xfce4-session-logout falso registra os argv;
- *    systemctl não existe nesse diretório, então nada real é chamado.
- *  - PATH=tests/fakebin-session: só systemctl/loginctl falsos e sem
- *    xfce4-session-logout, exercitando os fallbacks.
- * Antes de cada clique um guarda usa g_find_program_in_path e confere que
- * o executável resolvido está dentro do diretório fake esperado; fora
- * disso o teste aborta sem clicar.
- *
- * Precisa de display; a janela é GtkOffscreenWindow e nunca é mapeada.
- */
 #include <glib.h>
 #include <glib/gstdio.h>
 #include <gtk/gtk.h>
@@ -114,7 +100,7 @@ wait_log (const gchar *needle,
   return log_has (needle);
 }
 
-/* Aborta sem clicar se o binário resolvido não vier do diretório fake. */
+
 static void
 require_fake_program (const gchar *dir,
                       const gchar *name)
@@ -131,7 +117,7 @@ require_fake_program (const gchar *dir,
   g_free (expected);
 }
 
-/* Garante que um executável perigoso não está disponível no PATH atual. */
+
 static void
 require_program_absent (const gchar *name)
 {
@@ -158,8 +144,8 @@ fixture_setup (Fixture *f)
   f->qs->stack = f->stack;
   session_build_section (f->box, f->stack, f->qs);
   gtk_container_add (GTK_CONTAINER (f->popup), f->stack);
-  /* Mostra só o stack: a janela offscreen nunca é realizada/mapeada, então
-   * nenhum ícone do tema é carregado (e o teste pode rodar sem tema). */
+
+
   gtk_widget_show_all (f->stack);
   gtk_stack_set_visible_child_name (GTK_STACK (f->stack), "main");
 }
@@ -239,7 +225,7 @@ click_action (GtkWidget   *stack,
   g_signal_emit_by_name (button, "clicked");
 }
 
-/* Caminho principal: xfce4-session-logout falso no PATH. */
+
 static void
 test_xfce_actions (void)
 {
@@ -289,7 +275,7 @@ test_xfce_actions (void)
   fixture_teardown (&f);
 }
 
-/* Fallback: sem xfce4-session-logout, só systemctl/loginctl falsos. */
+
 static void
 test_fallback_actions (void)
 {
@@ -329,9 +315,8 @@ test_fallback_actions (void)
 
   require_fake_program (fakebin_session, "loginctl");
   click_action (f.stack, "logout");
-  /* qs-session monta "loginctl terminate-user <quoted>"; o fake registra
-   * o argv com as aspas já removidas pelo shell, então o log traz o
-   * usuário cru. */
+
+
   user = g_get_user_name ();
   quoted_user = g_shell_quote (user);
   g_assert_true (g_str_has_prefix (quoted_user, "'"));
@@ -357,7 +342,7 @@ test_fallback_actions (void)
   fixture_teardown (&f);
 }
 
-/* qs-action desconhecida não executa nada. */
+
 static void
 test_unknown_action (void)
 {
@@ -394,7 +379,7 @@ test_unknown_action (void)
   g_free (f);
 }
 
-/* Tile Power abre a página "power"; voltar retorna a "main". */
+
 static void
 test_power_navigation (void)
 {

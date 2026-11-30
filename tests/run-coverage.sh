@@ -1,7 +1,4 @@
 #!/bin/sh
-# Cobertura por arquivo de src/ usando gcov (JSON). Rode da raiz:
-#   sh tests/run-coverage.sh
-# Para worktrees em paralelo, use QS_COV_DIR=/tmp/qs-cov-<thread>.
 set -eu
 cd "$(dirname "$0")/.."
 repo=$(pwd)

@@ -1,7 +1,4 @@
 #!/bin/sh
-# Smoke test do plugin Quick Settings (sem instalar no sistema).
-# 1) Verificação automática: dlopen do módulo + símbolo de registro do painel.
-# 2) Roteiro manual documentado (ver final).
 set -eu
 cd "$(dirname "$0")/.."
 

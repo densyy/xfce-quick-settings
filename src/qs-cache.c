@@ -2,8 +2,7 @@
 #include "qs-ui.h"
 #include <sys/stat.h>
 
-/* Validadores de qs-monitor-data.c; forward declaration em vez do header
- * para não trazer o array estático SCALE_FACTORS para esta TU. */
+
 gboolean valid_monitor_shared (const gchar *s);
 gboolean valid_scale (const gchar *s);
 

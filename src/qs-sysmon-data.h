@@ -3,8 +3,6 @@
 
 #include "qs-sysmon.h"
 
-/* DATA (sem widgets): memory/CPU/disks + helpers puros.
- * SysmonDisk reutilizado de qs-sysmon.h. */
 
 gboolean sysmon_read_memory (guint64 *total_kb,
                              guint64 *avail_kb);
@@ -18,4 +16,4 @@ gchar *sysmon_mounts_key (void);
 gchar *unescape_mount (const gchar *s);
 void disk_elem_free (gpointer data);
 
-#endif /* QS_SYSMON_DATA_H */
+#endif

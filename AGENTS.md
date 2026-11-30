@@ -31,7 +31,10 @@ Checklist do commit:
 
 ## 2. Padrões de código
 
-- Sem tabs, sem comentários `//`, sem `g_print`, sem `TODO`.
+- Sem tabs, sem comentários `//`, `/* */` ou `#` no código (exceto shebang `#!/bin/sh` e diretivas `#include/#define`), sem `g_print`, sem `TODO`.
+- Proibido comentar código: comentário piora o código; código deve ser autoexplicativo e legível com bons nomes de variáveis, funções e tipos.
+- Se decisão de produto realmente não couber no código, registrar em `docs/produto.md` com mensagem ultra clara e direta, resumo de 1-3 linhas, só decisão de produto, nunca comentário de código.
+- Agents proibidos de criar comentários; remover comentário existente ao tocar no arquivo.
 - `git diff --check` limpo; `sh tests/test-lint.sh` verde.
 - Nunca executar ferramentas reais de sistema nos testes: usar
   `tests/fakebin` (PATH prefixado) e `QS_FAKE_LOG` como prova.

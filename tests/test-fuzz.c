@@ -1,16 +1,3 @@
-/* Corpus adversarial + entradas gigantes nos parsers públicos (fuzz manual
- * determinístico — sem libfuzzer; cada caso é um assert GTest).
- *
- * Alvos: parse_wifi_list, wifi_signal_icon, bt_output_is_error,
- * unescape_mount, sysmon_bytes_text, qs_parse_int_checked, split_terse_line,
- * parse_first_percent, bright_extract_output, valid_monitor_shared,
- * qs_display_snap_new, flat_text, volume_icon_for_level + sqlite maligno.
- * Objetivo: nenhum crash, nenhum hang, nenhum resultado absurdo
- * (ex.: fraction fora de [0,1], índice negativo) com entrada hostil.
- *
- * Compilação: cc ... -o tests/test-fuzz tests/test-fuzz.c mais src/ todo ...
- * Execução: ./tests/test-fuzz (sem display, sem rede, sem DB real).
- */
 #include <glib.h>
 #include <glib/gstdio.h>
 #include <sqlite3.h>
@@ -26,7 +13,7 @@
 
 static gchar *tmp_root = NULL;
 
-/* SSIDs hostis passam verbatim pelo parser sem quebrar a estrutura. */
+
 static void
 test_wifi_evil_ssids (void)
 {
@@ -50,12 +37,12 @@ test_wifi_evil_ssids (void)
       g_assert_nonnull (wn->ssid);
       g_assert_cmpint (wn->signal, >=, 0);
     }
-  /* Linha SSID-vazio é pulada; as demais (5) sobrevivem. */
+
   g_assert_cmpint (n, ==, 5);
   g_list_free_full (nets, wifi_net_free);
 }
 
-/* 5000 redes: sem hang, sem perda. */
+
 static void
 test_wifi_giant_list (void)
 {
@@ -71,7 +58,7 @@ test_wifi_giant_list (void)
   g_string_free (terse, TRUE);
 }
 
-/* Ícones com sinais extremos: sempre um nome válido. */
+
 static void
 test_wifi_signal_bounds (void)
 {
@@ -81,7 +68,7 @@ test_wifi_signal_bounds (void)
   g_assert_nonnull (wifi_signal_icon (101));
 }
 
-/* Saídas hostis do bluetoothctl: sem crash, classificação sã. */
+
 static void
 test_bt_evil_output (void)
 {
@@ -93,7 +80,7 @@ test_bt_evil_output (void)
   g_assert_true (bt_output_is_error ("org.bluez.Error.AuthenticationFailed", ""));
 }
 
-/* Escapes truncados e lixo: nunca crasha, resto passa literal. */
+
 static void
 test_unescape_evil (void)
 {
@@ -115,7 +102,7 @@ test_unescape_evil (void)
   g_free (r5);
 }
 
-/* 1MB de escapes: sem hang. */
+
 static void
 test_unescape_giant (void)
 {
@@ -131,7 +118,7 @@ test_unescape_giant (void)
   g_string_free (in, TRUE);
 }
 
-/* Inteiros hostis: hex, unicode, dígitos gigantes. */
+
 static void
 test_parse_int_evil (void)
 {
@@ -140,7 +127,7 @@ test_parse_int_evil (void)
   g_assert_false (qs_parse_int_checked ("0x10", &v));
   g_assert_true (qs_parse_int_checked ("  +00042  ", &v));
   g_assert_cmpint (v, ==, 42);
-  /* Dígitos unicode de largura total não são ASCII → rejeitado. */
+
   g_assert_false (qs_parse_int_checked ("１２３", &v));
   {
     gchar *huge = g_strnfill (100000, '9');
@@ -153,7 +140,7 @@ test_parse_int_evil (void)
   g_assert_false (qs_parse_int_checked ("+", &v));
 }
 
-/* Split hostil: 10KB por campo, backslash final. */
+
 static void
 test_split_evil (void)
 {
@@ -170,7 +157,7 @@ test_split_evil (void)
   g_free (big);
 }
 
-/* Percent hostil. */
+
 static void
 test_percent_evil (void)
 {
@@ -180,7 +167,7 @@ test_percent_evil (void)
   g_assert_cmpint (parse_first_percent ("-5%"), ==, 5);
 }
 
-/* xrandr hostil: linha gigante, \"connected\" em posição estranha. */
+
 static void
 test_bright_evil (void)
 {
@@ -188,7 +175,7 @@ test_bright_evil (void)
   gchar *dump = g_strdup_printf ("%s connected primary 1920x1080+0+0\n", big);
   gchar *out = bright_extract_output (dump);
 
-  /* Nome >64 chars é inválido → NULL, sem crash. */
+
   g_assert_null (out);
   g_free (dump);
   g_free (big);
@@ -196,7 +183,7 @@ test_bright_evil (void)
   g_assert_null (bright_extract_output ("totally-connectedish\n"));
 }
 
-/* Monitor/snap hostil. */
+
 static void
 test_monitor_evil (void)
 {
@@ -204,7 +191,7 @@ test_monitor_evil (void)
   gchar *dump = g_strdup_printf ("%s connected 1920x1080+0+0\n", big);
   QsDisplaySnap *snap = qs_display_snap_new (dump);
 
-  /* Nome gigante inválido → nenhum monitor. */
+
   g_assert_cmpuint (snap->n_connected, ==, 0);
   qs_display_snap_free (snap);
   g_free (dump);
@@ -220,7 +207,7 @@ test_monitor_evil (void)
   }
 }
 
-/* flat_text hostil: 1MB + só delimitadores. */
+
 static void
 test_flat_evil (void)
 {
@@ -232,7 +219,7 @@ test_flat_evil (void)
   g_free (big);
 }
 
-/* Ícones de volume com extremos. */
+
 static void
 test_volume_bounds (void)
 {
@@ -240,7 +227,7 @@ test_volume_bounds (void)
   g_assert_nonnull (volume_icon_for_level (G_MININT));
 }
 
-/* SQLite maligno: strings de 1MB + tipo errado na coluna timestamp. */
+
 static void
 test_sqlite_evil (void)
 {

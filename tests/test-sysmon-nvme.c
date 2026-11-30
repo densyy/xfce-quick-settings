@@ -1,10 +1,3 @@
-/* test-sysmon-nvme.c — regressão NVMe + swap com fixtures via env.
- *
- * Usa o seam QS_SYSMON_MOUNTS / QS_SYSMON_SWAPS de qs-sysmon-data.c:
- * nenhum binário real é executado, só arquivos temporários.
- * Fixture base: NVMe com EFI pequena e raiz ext4, mais swap em partição.
- * Sem display: testes puros, sem widgets.
- */
 #include <string.h>
 #include <sys/statvfs.h>
 
@@ -51,8 +44,7 @@ check_disk_sane (SysmonDisk *d)
   g_assert_cmpfloat (d->fraction, <=, 1.0);
 }
 
-/* (a) swap agrega /proc/swaps em uma linha "swap".
- * Antes do fix a linha não existia. */
+
 static void
 test_swap_line (void)
 {
@@ -96,8 +88,7 @@ test_swap_line (void)
   g_free (swaps);
 }
 
-/* (b) EFI pequena formata em MB, nunca "0.00 GB".
- * sysmon_size_text usa MB abaixo de 1 GiB. */
+
 static void
 test_efi_small_formats_mb (void)
 {
@@ -128,8 +119,7 @@ test_efi_small_formats_mb (void)
   g_free (edge_gb);
 }
 
-/* (c) mounts_key muda quando o swap muda (assinatura de swaps na chave).
- * Sem isso a linha swap congelaria na UI. */
+
 static void
 test_mounts_key_changes_with_swap (void)
 {
@@ -169,8 +159,7 @@ test_mounts_key_changes_with_swap (void)
   g_free (swaps);
 }
 
-/* (d) statvfs falho some da lista (skip, nunca zero).
- * Alvo inexistente não pode virar linha "0 MB" nem "0.00 GB". */
+
 static void
 test_statvfs_fail_skipped (void)
 {
@@ -213,8 +202,7 @@ test_statvfs_fail_skipped (void)
   g_free (swaps);
 }
 
-/* (e) efivarfs filtrado: nunca vira linha "0 MB / 0 MB" (D-012).
- * skip_fs[] cobre efivarfs/bpf/autofs/binfmt_misc; a chave também exclui. */
+
 static void
 test_efivarfs_filtered (void)
 {
@@ -256,17 +244,7 @@ test_efivarfs_filtered (void)
   g_free (swaps);
 }
 
-/* (g) partição pequena some, partição grande continua (D-012 2ª rodada).
- * Regra N-FIX em disks_fold_line: total < 1 GiB descarta a linha.
- * - "efivarfs" (184 KB reais em /sys/firmware/efi/efivars): ausente de
- *   sysmon_read_disks E da key (skip_fs[]).
- * - "/dev/nvme0n1p0" vfat apontando para o mesmo alvo minúsculo: fstype
- *   NÃO pulado, statvfs OK, total 184 KB < 1 GiB → ausente SÓ pela regra
- *   de tamanho. Sem ela viraria "0 MB / 0 MB". PROVA do N-FIX.
- *   (A key é parse-only, sem statvfs: "nvme0n1p0|" continua na key por
- *   desenho — filtrar tamanho na key exigiria mudar src/.)
- * - "/dev/nvme0n1p1" /boot vfat real ~4 GiB (>= 1 GiB): continua presente
- *   (guarda statvfs: máquina sem /boot grande pula só este assert). */
+
 static void
 test_small_hidden (void)
 {
@@ -333,9 +311,7 @@ test_small_hidden (void)
   g_free (swaps);
 }
 
-/* Robustez do parse de swaps: arquivo ausente, linha malformada,
- * entrada com tamanho zero e Used maior que Size (clamp).
- * Cobre os ramos defensivos de sysmon_read_swaps. */
+
 static void
 test_swaps_robust (void)
 {
@@ -385,9 +361,7 @@ test_swaps_robust (void)
   g_free (swaps);
 }
 
-/* (f) zram NÃO é partição (RAM comprimida): filtrado da soma swap.
- * Fixture com zram0 ~31 GiB + partição ~36 GiB → linha "swap" soma
- * SÓ a partição; zram sozinho → sem linha swap. D-011. */
+
 static void
 test_zram_ignored (void)
 {

@@ -3,20 +3,20 @@
 
 #include "qs-core.h"
 
-/* One disk entry: display name + compact "used/total" text. */
+
 typedef struct
 {
   gchar   *name;
-  gchar   *text; /* preformatted "used / total · pct" */
-  gdouble  fraction; /* used / total, 0-1 */
+  gchar   *text;
+  gdouble  fraction;
 } SysmonDisk;
 
-/* Builds the System tile + the System card page (Memory/CPU/disk cards). */
+
 void sysmon_build_section (GtkWidget *box, GtkWidget *stack, QuickSettings *qs);
-/* Stops the refresh timer (safe to call when already stopped). */
+
 void sysmon_stop (QuickSettings *qs);
-/* Data layer (kept, no widgets): memory in kB, CPU 0-100, disks as a
- * SysmonDisk list (free with sysmon_free_disks). */
+
+
 gboolean sysmon_read_memory (guint64 *total_kb,
                              guint64 *avail_kb);
 gdouble sysmon_read_cpu (QuickSettings *qs);
@@ -25,4 +25,4 @@ void sysmon_free_disks (GPtrArray *disks);
 gchar *sysmon_bytes_text (guint64 bytes,
                           guint64 total);
 
-#endif /* QS_SYSMON_H */
+#endif

@@ -1,5 +1,3 @@
-/* qs-notify-store.h — notification history store (sqlite) movido de qs-notify.c. */
-
 #ifndef QS_NOTIFY_STORE_H
 #define QS_NOTIFY_STORE_H
 
@@ -23,4 +21,4 @@ gchar   *notice_time          (gint64 timestamp_usec);
 gboolean notify_db_signature  (gint   *count_out,
                                gint64 *max_out);
 
-#endif /* QS_NOTIFY_STORE_H */
+#endif

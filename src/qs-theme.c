@@ -1,7 +1,6 @@
 #include "qs-theme.h"
 
-/* Shared visual language: one radius, theme-aware colors, type scale.
- * Every screen uses only these classes, so all pages share one token. */
+
 void
 qs_theme_load (void)
 {

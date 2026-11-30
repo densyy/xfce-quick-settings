@@ -1,7 +1,4 @@
 #!/bin/sh
-# Compila e roda a suite de testes do quick-settings. Rode da raiz do repo:
-#   sh tests/run-tests.sh
-# (O alvo `make test` chama este script.)
 set -eu
 cd "$(dirname "$0")/.."
 
@@ -11,7 +8,6 @@ LIBS_T="$(pkg-config --libs $PKGS) -lsqlite3"
 
 pass=0
 fail=0
-# shellcheck disable=SC2086
 for t in tests/test-*.c; do
   name=$(basename "$t" .c)
   echo "== compila+roda $name =="

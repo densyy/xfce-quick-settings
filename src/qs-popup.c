@@ -52,9 +52,7 @@ qs_popup_position_at_size (QuickSettings *qs,
   gtk_window_move (GTK_WINDOW (qs->popup), x, y);
 }
 
-/* Caminho legado / pós-map (mantido p/ compat): mede via
- * gtk_window_get_size e delega. NÃO usar no caminho de abertura —
- * lá o move precisa acontecer ANTES do map (ver on_button_clicked). */
+
 void
 qs_popup_position (QuickSettings *qs)
 {
@@ -140,14 +138,7 @@ qs_popup_should_hide (gboolean visible,
   return TRUE;
 }
 
-/* Clicking outside the popup moves focus to another toplevel: hide.
- * Clicks inside only move focus between children, so no event fires;
- * when the WM reports one anyway (dialog/menu/combo transitions), the
- * pointer is still inside and the hide is skipped. While an in-process
- * grab is active (combo dropdown open, button being pressed) the focus
- * change belongs to that interaction: let it finish instead of hiding
- * underneath it. A focus-out caused by pressing the panel button is
- * also skipped so "clicked" can toggle normally. */
+
 gboolean
 qs_popup_on_focus_out (GtkWidget     *widget,
                        GdkEventFocus *event,

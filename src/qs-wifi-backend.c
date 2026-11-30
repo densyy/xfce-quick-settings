@@ -1,6 +1,3 @@
-/* qs-wifi-backend.c — Wi-Fi backend (nmcli) movido de qs-wifi.c.
- * Movimento puro; cache wifi_saved_* permanece em qs-wifi.c. */
-
 #include "qs-wifi-backend.h"
 #include "qs-util.h"
 
@@ -19,8 +16,7 @@ wifi_available (void)
   return command_exists ("nmcli");
 }
 
-/* Synchronous radio query. WORKER THREADS ONLY (spawns nmcli); the UI
- * thread must use the cached qs->wifi_on or the load worker result. */
+
 gboolean
 wifi_enabled_sync (void)
 {
@@ -79,9 +75,7 @@ merge_wifi_net (GHashTable *seen,
   existing->active = existing->active || active;
 }
 
-/* Parses "IN-USE,SSID,SIGNAL,SECURITY" terse output. Dedupes by SSID (one
- * row per SSID): keeps the strongest signal, marks active if any BSSID
- * is current. prepend+reverse keeps list order without O(n^2) append. */
+
 GList *
 parse_wifi_list (const gchar *output)
 {

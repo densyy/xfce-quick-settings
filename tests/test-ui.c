@@ -1,12 +1,3 @@
-/* test-ui.c — testes estruturais das páginas/seções de UI (grupo UI).
- *
- * Constrói cada página via builder público e valida estrutura: páginas no
- * stack, tiles, widgets-chave, textos iniciais, ranges de sliders, presets
- * de nightlight, botões de sessão. Sem sinais (só estrutura + navegação de
- * stack); o comportamento dirigido por eventos vive em test-e2e.c.
- *
- * Precisa de display (widgets reais nunca mapeados): pula tudo sem display.
- */
 #include <glib.h>
 #include <glib/gstdio.h>
 #include <gtk/gtk.h>
@@ -62,7 +53,7 @@ skip_no_display (void)
   return FALSE;
 }
 
-/* Conta filhos diretos de um container. */
+
 static guint
 n_children (GtkWidget *w)
 {
@@ -73,7 +64,7 @@ n_children (GtkWidget *w)
   return n;
 }
 
-/* A página `name` existe no stack? */
+
 static void
 assert_page_exists (GtkWidget *stack, const gchar *name)
 {
@@ -82,7 +73,6 @@ assert_page_exists (GtkWidget *stack, const gchar *name)
   g_assert_nonnull (page);
 }
 
-/* --- wifi --- */
 
 static void
 test_wifi_page_structure (void)
@@ -98,7 +88,7 @@ test_wifi_page_structure (void)
     }
   stack = gtk_stack_new ();
   wifi_build_page (stack, qs, &back);
-  /* net_build_section (não chamada aqui) é quem cria o tile; handlers exigem. */
+
   qs->wifi_tile = gtk_button_new ();
 
   assert_page_exists (stack, "wifi");
@@ -110,7 +100,6 @@ test_wifi_page_structure (void)
   qs_unref (qs);
 }
 
-/* --- bluetooth --- */
 
 static void
 test_bt_page_structure (void)
@@ -137,7 +126,6 @@ test_bt_page_structure (void)
   qs_unref (qs);
 }
 
-/* --- audio --- */
 
 static void
 test_audio_section_structure (void)
@@ -173,7 +161,6 @@ test_audio_section_structure (void)
   qs_unref (qs);
 }
 
-/* --- display --- */
 
 static void
 test_display_section_structure (void)
@@ -192,7 +179,7 @@ test_display_section_structure (void)
   box = gtk_box_new (GTK_ORIENTATION_VERTICAL, 0);
   stack = gtk_stack_new ();
   display_build_section (box, stack, qs);
-  /* Deixa um eventual display_load_async assentar. */
+
   run_loop_ms (800);
 
   assert_page_exists (stack, "display");
@@ -214,7 +201,6 @@ test_display_section_structure (void)
   qs_unref (qs);
 }
 
-/* --- sysmon --- */
 
 static void
 test_sysmon_section_structure (void)
@@ -243,7 +229,6 @@ test_sysmon_section_structure (void)
   qs_unref (qs);
 }
 
-/* --- notify --- */
 
 static void
 test_notify_section_structure (void)
@@ -270,7 +255,7 @@ test_notify_section_structure (void)
   qs_unref (qs);
 }
 
-/* Acha um botão com qs-action == action na árvore. */
+
 static GtkWidget *
 find_button_by_action (GtkWidget *root, const gchar *action)
 {
@@ -299,7 +284,6 @@ find_button_by_action (GtkWidget *root, const gchar *action)
   return NULL;
 }
 
-/* --- session --- */
 
 static void
 test_session_section_structure (void)
@@ -326,7 +310,6 @@ test_session_section_structure (void)
   qs_unref (qs);
 }
 
-/* --- power --- */
 
 static void
 test_power_section_structure (void)
@@ -351,7 +334,6 @@ test_power_section_structure (void)
   qs_unref (qs);
 }
 
-/* --- navegação --- */
 
 static void
 test_navigation_show_main (void)
@@ -375,8 +357,7 @@ test_navigation_show_main (void)
   qs->wifi_tile = gtk_button_new ();
   qs->stack = stack;
 
-  /* GtkStack só aceita visible-child em filho com flag visible: mostra tudo
-     (sem toplevel, sem flicker) antes dos sets. */
+
   gtk_widget_show_all (stack);
   gtk_stack_set_visible_child_name (GTK_STACK (stack), "wifi");
   show_main_page (qs);
@@ -386,7 +367,6 @@ test_navigation_show_main (void)
   qs_unref (qs);
 }
 
-/* --- nightlight presets --- */
 
 static void
 test_night_preset_buttons (void)
@@ -414,8 +394,8 @@ test_night_preset_buttons (void)
   night_page = gtk_stack_get_child_by_name (GTK_STACK (stack), "night");
   g_assert_nonnull (night_page);
   kids = gtk_container_get_children (GTK_CONTAINER (night_page));
-  /* Coleta toggles recursivamente via container walk simples (1 nível de
-   * preset_box + page): varre tudo. */
+
+
   for (l = kids; l != NULL; l = l->next)
     {
       GtkWidget *w = GTK_WIDGET (l->data);

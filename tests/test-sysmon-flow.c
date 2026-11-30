@@ -1,12 +1,3 @@
-/* test-sysmon-flow.c — fluxo da página System (qs-sysmon.c).
- *
- * Cobre clique no tile (refresh + timer + navegação), tick de ~2s pelo main
- * loop (RAM/CPU/barras e reconstrução de discos), voltar para "main",
- * hide do popup parando o timer e sysmon_stop idempotente. Lê apenas /proc
- * e /sys reais (somente leitura), sem ferramentas externas.
- *
- * Precisa de display (widgets reais nunca mapeados): pula sem display.
- */
 #include <glib.h>
 #include <gtk/gtk.h>
 
@@ -61,9 +52,7 @@ first_child (GtkWidget *widget)
 
 typedef gboolean (*WaitPredicate) (gpointer data);
 
-/* Itera o main context em fatias curtas até a condição virar verdadeira.
- * Timers de segundos do GLib podem atrasar ~1s (coalescing) e mais sob
- * carga, então o timeout é generoso e não depende do instante exato. */
+
 static gboolean
 wait_until (WaitPredicate predicate,
             gpointer      data,
@@ -107,9 +96,7 @@ typedef struct
   GtkWidget     *pct;
 } CachedTickWait;
 
-/* O caminho cacheado atualiza incondicionalmente o texto/barra de cada
- * linha de disco. Alterar o % de uma linha para um sentinela torna o
- * próximo tick observável sem depender de RAM/CPU mudarem. */
+
 static gboolean
 cached_tick_rendered (gpointer data)
 {
@@ -153,7 +140,7 @@ fixture_init (SysmonFixture *f)
   g_assert_nonnull (header);
   f->back = first_child (header);
   g_assert_nonnull (f->back);
-  /* GtkStack só aceita visible-child em filho com flag visible. */
+
   gtk_widget_show_all (f->stack);
 }
 
@@ -217,8 +204,7 @@ test_tile_tick_back (void)
 
   g_assert_nonnull (first_child (f->qs->sysmon_disk_box));
 
-  /* Invalida o hash de discos e o delta de CPU: o tick de 2s precisa
-   * reconstruir as linhas e recalcular a barra, não só rearmar. */
+
   g_free (f->qs->sysmon_disk_key);
   f->qs->sysmon_disk_key = NULL;
   f->qs->sysmon_have_prev = FALSE;
@@ -239,9 +225,7 @@ test_tile_tick_back (void)
   g_assert_nonnull (strstr (gtk_label_get_text (GTK_LABEL (f->qs->sysmon_cpu_pct)),
                             "%"));
 
-  /* Próximo tick com o mesmo hash de mounts: mantém as linhas de disco
-   * existentes (caminho cacheado, sem statvfs). O sentinela no % de uma
-   * linha só é restaurado pelo próximo tick. */
+
   disk_child_after = first_child (f->qs->sysmon_disk_box);
   g_assert_nonnull (disk_child_after);
   disk_pct = g_object_get_data (G_OBJECT (disk_child_after), "qs-sys-pct");
@@ -285,11 +269,11 @@ test_tile_twice_and_hide (void)
   timer = f->qs->sysmon_timer;
   g_assert_cmpuint (timer, !=, 0);
 
-  /* Segundo clique atualiza valores mas reusa o timer existente. */
+
   g_signal_emit_by_name (f->tile, "clicked");
   g_assert_cmpuint (f->qs->sysmon_timer, ==, timer);
 
-  /* hide do popup para o timer (e é idempotente). */
+
   g_signal_emit_by_name (f->popup, "hide");
   g_assert_cmpuint (f->qs->sysmon_timer, ==, 0);
   sysmon_stop (f->qs);
@@ -312,7 +296,7 @@ test_dead_tick_stops (void)
   g_signal_emit_by_name (f->tile, "clicked");
   g_assert_cmpuint (f->qs->sysmon_timer, !=, 0);
 
-  /* O próximo tick vê qs->dead e remove a fonte sozinho. */
+
   f->qs->dead = TRUE;
   g_assert_true (wait_until (timer_cleared, f, 8000));
   g_assert_cmpuint (f->qs->sysmon_timer, ==, 0);

@@ -1,5 +1,3 @@
-/* test-monitor-data.c — GTest para qs-monitor-data (grupo 6).
- * Puro: validadores + snapshot xrandr a partir de string. */
 #include <string.h>
 
 #include <glib.h>
@@ -97,7 +95,7 @@ test_snap_two (void)
   g_assert_true (dp->active);
   g_assert_cmpstr (dp->current, ==, "1920x1080");
 
-  /* Desconectado não entra no snapshot. */
+
   g_assert_null (qs_snap_find (snap, "VGA-1"));
   g_assert_null (qs_snap_find (snap, "NOPE"));
   g_assert_null (qs_snap_find (snap, NULL));
@@ -118,7 +116,7 @@ test_snap_empty (void)
 static void
 test_free_null (void)
 {
-  /* Frees são NULL-safe. */
+
   qs_display_snap_free (NULL);
   qs_mon_info_free (NULL);
 }

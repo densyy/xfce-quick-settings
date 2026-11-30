@@ -1,8 +1,3 @@
-/* test-theme.c — carregamento do stylesheet compartilhado.
- *
- * Precisa de display (o provider é instalado no screen default). Sem
- * display o caso dá skip. Chamadas repetidas precisam ser no-op.
- */
 #include <glib.h>
 #include <gtk/gtk.h>
 
